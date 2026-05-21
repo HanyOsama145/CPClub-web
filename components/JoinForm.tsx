@@ -2,37 +2,36 @@
 
 import { useState } from "react";
 
-type Track = "NEWCOMER" | "SPECIALIST" | "EXPERT" | "CM+";
+type Level = "0" | "1" | "2" | "";
 
 export default function JoinForm() {
   const [submitted, setSubmitted] = useState(false);
-  const [track, setTrack] = useState<Track>("NEWCOMER");
+  const [level, setLevel] = useState<Level>("");
 
   if (submitted) {
     return (
-      <div className="border border-onyx/15 p-8 rounded-[6px] bg-white">
+      <div className="border border-onyx/15 p-8 md:p-10 rounded-[6px] bg-white">
         <div className="mono-label text-green-700 inline-block bg-green/30 px-1.5 py-0.5">
           AC · APPLICATION RECEIVED
         </div>
-        <h3 className="mt-6 text-3xl font-black tracking-tight">
-          Your handle is on the list.
+        <h3 className="mt-6 text-[clamp(24px,3vw,36px)] font-black tracking-tight">
+          You&apos;re on the list.
         </h3>
         <p className="mt-3 text-[14px] text-onyx/60 leading-relaxed max-w-[52ch]">
-          We'll email entry-exam details by the end of the week. In the
-          meantime, warm up on{" "}
+          We&apos;ll reach out with next steps soon. In the meantime, warm up on{" "}
           <a
             href="https://codeforces.com/problemset"
-            className="underline underline-offset-2"
+            className="underline underline-offset-2 hover:text-onyx transition-colors"
             target="_blank"
             rel="noreferrer"
           >
             Codeforces Problemset
           </a>{" "}
-          (rating 800–1300).
+          — rating 800–1300 is a great start.
         </p>
         <button
           onClick={() => setSubmitted(false)}
-          className="mt-8 mono-label text-onyx/60 hover:text-onyx"
+          className="mt-8 mono-label text-onyx/50 hover:text-onyx transition-colors"
         >
           ← SUBMIT ANOTHER
         </button>
@@ -46,83 +45,114 @@ export default function JoinForm() {
         e.preventDefault();
         setSubmitted(true);
       }}
-      className="space-y-8"
+      className="space-y-6"
     >
-      <Row>
-        <Field label="Full name" name="name" required placeholder="Omar Sherif" />
-        <Field label="AAST email" name="email" type="email" required placeholder="20XXXXXX@student.aast.edu" />
-      </Row>
+      {/* Full Name */}
+      <Field label="Full name" name="name" required placeholder="e.g. Omar Sherif" />
 
-      <Row>
-        <Field
-          label="Codeforces handle"
-          name="handle"
-          required
-          placeholder="tourist"
-          mono
-        />
-        <Field
-          label="Year / Major"
-          name="year"
-          required
-          placeholder="CS · Sophomore"
-        />
-      </Row>
+      {/* Email + Phone */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <Field label="Email" name="email" type="email" required placeholder="you@email.com" />
+        <Field label="Phone number" name="phone" type="tel" required placeholder="01XXXXXXXXX" />
+      </div>
 
+      {/* College + Year */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <Field label="College / Major" name="college" required placeholder="e.g. Computer Science" />
+        <div>
+          <Label>
+            Year <span className="text-coral">*</span>
+          </Label>
+          <select
+            name="year"
+            required
+            defaultValue=""
+            className="w-full bg-white border border-onyx/15 px-4 py-2.5 text-[14px] rounded-[4px] focus:outline-none focus:border-indigo text-onyx appearance-none cursor-pointer"
+            style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%230B0C0B' opacity='0.4' d='M2 4l4 4 4-4'/%3E%3C/svg%3E")`,
+              backgroundRepeat: "no-repeat",
+              backgroundPosition: "right 14px center",
+            }}
+          >
+            <option value="" disabled className="text-onyx/30">
+              Select year
+            </option>
+            <option value="1">Year 1</option>
+            <option value="2">Year 2</option>
+            <option value="3">Year 3</option>
+            <option value="4">Year 4</option>
+            <option value="5">Year 5</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Registration Number */}
+      <Field
+        label="Registration number"
+        name="registration"
+        required
+        placeholder="e.g. 20XXXXXX"
+        mono
+      />
+
+      {/* Level Selection */}
       <div>
-        <Label>Preferred track</Label>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border border-onyx/15 rounded-[4px] overflow-hidden">
-          {(["NEWCOMER", "SPECIALIST", "EXPERT", "CM+"] as Track[]).map((t, i) => (
+        <Label>
+          Level you want to join <span className="text-coral">*</span>
+        </Label>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-1">
+          {[
+            { val: "0" as Level, name: "Level 0", sub: "Newcomer" },
+            { val: "1" as Level, name: "Level 1", sub: "Intermediate" },
+            { val: "2" as Level, name: "Level 2", sub: "Advanced" },
+          ].map((l) => (
             <button
-              key={t}
+              key={l.val}
               type="button"
-              onClick={() => setTrack(t)}
+              onClick={() => setLevel(l.val)}
               className={[
-                "mono-label py-3 transition-colors",
-                i < 3 ? "border-r border-onyx/15" : "",
-                track === t
-                  ? "bg-indigo text-smoke"
-                  : "bg-white text-onyx/70 hover:bg-onyx/[0.04]",
+                "flex flex-col items-start px-4 py-3.5 border rounded-[4px] transition-all text-left",
+                level === l.val
+                  ? "bg-indigo text-smoke border-indigo"
+                  : "bg-white border-onyx/15 text-onyx hover:border-onyx/30",
               ].join(" ")}
             >
-              {t}
+              <span className="text-[15px] font-bold tracking-tight">
+                {l.name}
+              </span>
+              <span
+                className={[
+                  "mono-label mt-0.5",
+                  level === l.val ? "text-smoke/60" : "text-onyx/45",
+                ].join(" ")}
+              >
+                {l.sub}
+              </span>
             </button>
           ))}
         </div>
-        <p className="mono-label text-onyx/40 mt-2">
-          DON'T WORRY — THE ENTRY EXAM SETS YOUR REAL PLACEMENT
-        </p>
+
+        {/* Qualification notice for Level 1 & 2 */}
+        {(level === "1" || level === "2") && (
+          <div className="mt-3 px-4 py-3 bg-coral/10 border border-coral/20 rounded-[4px]">
+            <p className="text-[13px] text-onyx/70 leading-relaxed">
+              <span className="font-bold text-coral">Note:</span> Level {level}{" "}
+              requires a qualification contest to make sure this level is
+              suitable for you. Details will be shared after your application.
+            </p>
+          </div>
+        )}
+
       </div>
 
-      <div>
-        <Label>What have you solved?</Label>
-        <textarea
-          name="solved"
-          rows={4}
-          placeholder="A few words on your CP background. CSES sections? Codeforces problems? AtCoder Beginner Contests? OI background? Anything counts."
-          className="w-full bg-white border border-onyx/15 px-4 py-3 text-[14px] rounded-[4px] focus:outline-none focus:border-indigo placeholder:text-onyx/30"
-        />
-      </div>
+      {/* Hidden input for level */}
+      <input type="hidden" name="level" value={level} />
 
-      <div className="flex items-start gap-3">
-        <input
-          id="commit"
-          type="checkbox"
-          required
-          className="mt-1 w-4 h-4 rounded-[2px] accent-indigo"
-        />
-        <label htmlFor="commit" className="text-[13px] text-onyx/70 leading-relaxed">
-          I can commit to <strong>~4 hours/week</strong> for training and contests during Season 04.
-        </label>
-      </div>
-
-      <div className="pt-4 border-t border-onyx/10 flex items-center justify-between">
-        <span className="mono-label text-onyx/40">
-          5 FIELDS · ~3 MIN
-        </span>
+      {/* Submit */}
+      <div className="pt-5 border-t border-onyx/10 flex items-center justify-end">
         <button
           type="submit"
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors"
+          className="inline-flex items-center gap-2 px-6 py-3 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors"
         >
           Submit application <span className="font-mono">→</span>
         </button>
@@ -131,16 +161,8 @@ export default function JoinForm() {
   );
 }
 
-function Row({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{children}</div>;
-}
-
 function Label({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mono-label text-onyx/60 mb-2">
-      {children}
-    </div>
-  );
+  return <div className="mono-label text-onyx/60 mb-2">{children}</div>;
 }
 
 function Field({

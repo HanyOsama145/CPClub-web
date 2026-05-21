@@ -63,9 +63,9 @@ export default function LevelsPage() {
     <>
       {/* HEADER */}
       <section className="bg-indigo text-smoke border-b border-smoke/10">
-        <div className="mx-auto max-w-[1240px] px-6 pt-20 pb-16">
-          <div className="mono-label text-smoke/50 mb-8">§ TRAINING LEVELS</div>
-          <h1 className="text-[clamp(40px,7vw,100px)] font-black leading-[0.88] tracking-tightest max-w-[14ch]">
+        <div className="mx-auto max-w-[1240px] px-6 pt-16 pb-12">
+          <div className="mono-label text-smoke/50 mb-6">§ TRAINING LEVELS</div>
+          <h1 className="text-[clamp(36px,6vw,72px)] font-black leading-[0.90] tracking-tightest max-w-[14ch]">
             Three levels<span className="text-coral">.</span>
             <br />
             <span className="text-smoke/40">One rating curve.</span>

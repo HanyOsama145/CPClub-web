@@ -4,10 +4,10 @@ export default function ContactPage() {
   return (
     <>
       <section className="bg-indigo text-smoke border-b border-[rgba(242,240,239,0.08)]">
-        <div className="mx-auto max-w-[1240px] px-6 pt-20 pb-16">
-          <div className="mono-label text-smoke/50 mb-8">§ CONTACT</div>
+        <div className="mx-auto max-w-[1240px] px-6 pt-16 pb-12">
+          <div className="mono-label text-smoke/50 mb-6">§ CONTACT</div>
           <div className="grid grid-cols-12 gap-6 items-end">
-            <h1 className="col-span-12 md:col-span-9 text-[clamp(44px,8vw,112px)] font-black leading-[0.88] tracking-tightest">
+            <h1 className="col-span-12 md:col-span-9 text-[clamp(36px,6vw,72px)] font-black leading-[0.90] tracking-tightest">
               Send us
               <br />
               <span className="text-smoke/40">a message.</span>

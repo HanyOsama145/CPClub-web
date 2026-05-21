@@ -4,55 +4,85 @@ export default function JoinPage() {
   return (
     <>
       <section className="bg-indigo text-smoke border-b border-[rgba(242,240,239,0.08)]">
-        <div className="mx-auto max-w-[1240px] px-6 pt-20 pb-16">
-          <div className="mono-label text-smoke/50 mb-8">§ JOIN US · S04</div>
+        <div className="mx-auto max-w-[1240px] px-6 pt-16 pb-12">
+          <div className="mono-label text-smoke/50 mb-6">§ JOIN CPCLUB</div>
           <div className="grid grid-cols-12 gap-6 items-end">
-            <h1 className="col-span-12 md:col-span-9 text-[clamp(44px,8vw,112px)] font-black leading-[0.88] tracking-tightest">
-              Apply.
+            <h1 className="col-span-12 md:col-span-9 text-[clamp(36px,6vw,72px)] font-black leading-[0.90] tracking-tightest">
+              Join us
+              <span className="text-coral">.</span>
               <br />
-              <span className="text-smoke/40">Solve. Repeat.</span>
+              <span className="text-smoke/40">Start competing.</span>
             </h1>
             <p className="col-span-12 md:col-span-3 text-sm text-smoke/70 leading-relaxed border-l border-[rgba(242,240,239,0.14)] pl-5">
-              Open to all AAST Abu Qir students. No prior CP background needed
-              for the Newcomer track — we start from <code className="font-mono text-smoke">cin &gt;&gt; n;</code>.
+              Open to all AAST students. Pick your level, fill in your details,
+              and we&apos;ll take it from there.
             </p>
           </div>
         </div>
       </section>
 
       <section className="bg-smoke">
-        <div className="mx-auto max-w-[1240px] px-6 py-20 grid grid-cols-12 gap-10">
-          {/* Left: process */}
-          <aside className="col-span-12 md:col-span-4 md:sticky md:top-20 self-start">
-            <div className="mono-label text-onyx/50 mb-8">§ PROCESS</div>
-            <ol className="border-t border-onyx/10">
-              {steps.map((s, i) => (
-                <li key={s.title} className="grid grid-cols-12 gap-3 py-5 border-b border-onyx/10">
-                  <div className="col-span-2 mono-label text-onyx/40">
-                    0{i + 1}
-                  </div>
-                  <div className="col-span-10">
-                    <div className="text-[15px] font-medium tracking-tight">
-                      {s.title}
-                    </div>
-                    <div className="text-[13px] text-onyx/60 mt-1 leading-relaxed">
-                      {s.desc}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-8 mono-label text-onyx/50">
-              APPLICATIONS CLOSE · 30 SEP
-              <br />
-              ENTRY EXAM · 06 OCT
-            </div>
-          </aside>
+        <div className="mx-auto max-w-[1240px] px-6 py-20">
+          <div className="grid grid-cols-12 gap-10">
+            {/* Left side — info */}
+            <div className="col-span-12 md:col-span-5">
+              <div className="md:sticky md:top-24">
+                <div className="mono-label text-onyx/50 mb-6">§ FAQs</div>
 
-          {/* Right: form */}
-          <div className="col-span-12 md:col-span-8">
-            <div className="mono-label text-onyx/50 mb-8">§ APPLICATION</div>
-            <JoinForm />
+                <div className="border-t border-onyx/10">
+                  <FaqItem
+                    q="Do I need prior experience?"
+                    a="Not at all. Level 0 starts from scratch — if you know basic programming, you're good to go."
+                  />
+                  <FaqItem
+                    q="What's the time commitment?"
+                    a="Around 4–6 hours per week: one training session, one practice round, and self-study."
+                  />
+                  <FaqItem
+                    q="When do applications close?"
+                    a="Applications are reviewed on a rolling basis. Join early to secure your spot."
+                  />
+                  <FaqItem
+                    q="What if I pick the wrong level?"
+                    a="No worries — Level 1 & 2 have a placement contest. You can always move up or down."
+                  />
+                  <FaqItem
+                    q="Is this only for CS students?"
+                    a="Any AAST student can join. We have members from CS, IS, Engineering, and more."
+                  />
+                </div>
+
+                <div className="mt-6 p-5 border border-onyx/10 rounded-[6px] bg-white">
+                  <div className="flex items-start gap-3">
+                    <span className="text-[20px]">💡</span>
+                    <div>
+                      <div className="text-[14px] font-bold tracking-tight">
+                        Not sure which level?
+                      </div>
+                      <p className="text-[13px] text-onyx/55 mt-1 leading-relaxed">
+                        Check what each level covers before applying.
+                      </p>
+                      <a
+                        href="/levels"
+                        className="inline-flex items-center gap-1 mt-2 mono-label text-coral hover:text-onyx transition-colors"
+                      >
+                        VIEW LEVELS CONTENT →
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right side — form */}
+            <div className="col-span-12 md:col-span-7">
+              <div className="mono-label text-onyx/50 mb-6">
+                § APPLICATION FORM
+              </div>
+              <div className="border border-onyx/10 rounded-[6px] bg-white p-6 md:p-8">
+                <JoinForm />
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -60,21 +90,11 @@ export default function JoinPage() {
   );
 }
 
-const steps = [
-  {
-    title: "Submit application",
-    desc: "Tell us your handle, your year, and what you've solved. Takes 3 minutes.",
-  },
-  {
-    title: "Entry exam",
-    desc: "90-minute Codeforces-style round. Decides your starting track — there's no fail, only a placement.",
-  },
-  {
-    title: "Track placement",
-    desc: "Newcomer, Specialist, Expert, or CM+. You can promote any time you out-rate the bracket.",
-  },
-  {
-    title: "First training",
-    desc: "Week one: editorial reading group + first internal round. You'll have a handle on the scoreboard by week two.",
-  },
-];
+function FaqItem({ q, a }: { q: string; a: string }) {
+  return (
+    <div className="py-4 border-b border-onyx/10">
+      <div className="text-[14px] font-bold tracking-tight">{q}</div>
+      <p className="text-[13px] text-onyx/50 mt-1.5 leading-relaxed">{a}</p>
+    </div>
+  );
+}
