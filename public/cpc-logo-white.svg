@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" aria-label="CPC">
+  <!-- graph edges -->
+  <line x1="56" y1="60" x2="116" y2="100" stroke="#F2F0EF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="116" y1="100" x2="56" y2="140" stroke="#F2F0EF" stroke-width="3" stroke-linecap="round"/>
+  <!-- letters -->
+  <text x="22" y="76" font-family="Rubik, system-ui, sans-serif" font-weight="900" font-size="48" fill="#F2F0EF" letter-spacing="-0.04em">C</text>
+  <text x="92" y="116" font-family="Rubik, system-ui, sans-serif" font-weight="900" font-size="48" fill="#F2F0EF" letter-spacing="-0.04em">P</text>
+  <text x="22" y="156" font-family="Rubik, system-ui, sans-serif" font-weight="900" font-size="48" fill="#F2F0EF" letter-spacing="-0.04em">C</text>
+</svg>

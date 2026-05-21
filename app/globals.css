@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html, body {
+  background: #F2F0EF;
+  color: #0B0C0B;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #161B39;
+  color: #F2F0EF;
+}
+
+/* Hide scrollbar styling tweak */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #161B39 transparent;
+}
+
+.mono-label {
+  font-family: var(--font-dm-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hairline {
+  border-color: rgba(11, 12, 11, 0.12);
+}
+.hairline-dark {
+  border-color: rgba(242, 240, 239, 0.14);
+}
+
+.grid-bg {
+  /* subtle dot field instead of the noisy mesh */
+  background-image: radial-gradient(rgba(242, 240, 239, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: 0 0;
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9), rgba(0,0,0,0) 80%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9), rgba(0,0,0,0) 80%);
+}

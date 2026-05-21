@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4iFV0U1dYPFkZVO.woff2\" -o Rubik-Regular.woff2)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4iFWUU1dYPFkZVO.woff2\" -o Rubik-Medium.woff2)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4iFuUQ1dYPFkZVO.woff2\" -o Rubik-Bold.woff2)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4iFV0Q1dYPFkZVO.woff2\" -o Rubik-Black.woff2)",
+      "Bash(npm install *)",
+      "Bash(rm -f *.woff2)",
+      "Bash(curl -sL -H \"User-Agent: Mozilla/5.0\" \"https://gwfh.mranftl.com/api/fonts/rubik?download=zip&subsets=latin&variants=regular,500,700,900\" -o rubik.zip)",
+      "Bash(curl -sL -H \"User-Agent: Mozilla/5.0\" \"https://gwfh.mranftl.com/api/fonts/dm-mono?download=zip&subsets=latin&variants=regular,500\" -o dmmono.zip)"
+    ]
+  }
+}
