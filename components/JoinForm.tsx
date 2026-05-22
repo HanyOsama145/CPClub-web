@@ -6,6 +6,8 @@ type Level = "0" | "1" | "2" | "";
 
 export default function JoinForm() {
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [level, setLevel] = useState<Level>("");
 
   if (submitted) {
@@ -41,9 +43,36 @@ export default function JoinForm() {
 
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        setSubmitted(true);
+        setLoading(true);
+        setError("");
+
+        const form = e.currentTarget;
+        const data = {
+          name: (form.elements.namedItem("name") as HTMLInputElement).value,
+          email: (form.elements.namedItem("email") as HTMLInputElement).value,
+          phone: (form.elements.namedItem("phone") as HTMLInputElement).value,
+          college: (form.elements.namedItem("college") as HTMLInputElement).value,
+          year: (form.elements.namedItem("year") as HTMLSelectElement).value,
+          registration: (form.elements.namedItem("registration") as HTMLInputElement).value,
+          level,
+        };
+
+        try {
+          const res = await fetch("/api/join", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+
+          if (!res.ok) throw new Error("Failed to submit");
+          setSubmitted(true);
+        } catch {
+          setError("Something went wrong. Please try again.");
+        } finally {
+          setLoading(false);
+        }
       }}
       className="space-y-6"
     >
@@ -148,13 +177,22 @@ export default function JoinForm() {
       {/* Hidden input for level */}
       <input type="hidden" name="level" value={level} />
 
+      {/* Error */}
+      {error && (
+        <div className="px-4 py-3 bg-coral/10 border border-coral/20 rounded-[4px]">
+          <p className="text-[13px] text-coral">{error}</p>
+        </div>
+      )}
+
       {/* Submit */}
       <div className="pt-5 border-t border-onyx/10 flex items-center justify-end">
         <button
           type="submit"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors"
+          disabled={loading}
+          className="inline-flex items-center gap-2 px-6 py-3 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Submit application <span className="font-mono">→</span>
+          {loading ? "Submitting..." : "Submit application"}{" "}
+          <span className="font-mono">→</span>
         </button>
       </div>
     </form>

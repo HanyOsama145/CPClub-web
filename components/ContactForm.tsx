@@ -12,6 +12,8 @@ type Topic = (typeof topics)[number];
 
 export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [topic, setTopic] = useState<Topic>("SPONSORSHIP");
 
   if (submitted) {
@@ -45,9 +47,34 @@ export default function ContactForm() {
 
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        setSubmitted(true);
+        setLoading(true);
+        setError("");
+
+        const form = e.currentTarget;
+        const data = {
+          name: (form.elements.namedItem("name") as HTMLInputElement).value,
+          email: (form.elements.namedItem("email") as HTMLInputElement).value,
+          topic,
+          subject: (form.elements.namedItem("subject") as HTMLInputElement).value,
+          message: (form.elements.namedItem("message") as HTMLTextAreaElement).value,
+        };
+
+        try {
+          const res = await fetch("/api/contact", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+
+          if (!res.ok) throw new Error("Failed to send");
+          setSubmitted(true);
+        } catch {
+          setError("Something went wrong. Please try again.");
+        } finally {
+          setLoading(false);
+        }
       }}
       className="space-y-6"
     >
@@ -107,13 +134,22 @@ export default function ContactForm() {
         />
       </div>
 
+      {/* Error */}
+      {error && (
+        <div className="px-4 py-3 bg-coral/10 border border-coral/20 rounded-[4px]">
+          <p className="text-[13px] text-coral">{error}</p>
+        </div>
+      )}
+
       {/* Submit */}
       <div className="pt-4 border-t border-onyx/10 flex items-center justify-end">
         <button
           type="submit"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors"
+          disabled={loading}
+          className="inline-flex items-center gap-2 px-6 py-3 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Send message <span className="font-mono">→</span>
+          {loading ? "Sending..." : "Send message"}{" "}
+          <span className="font-mono">→</span>
         </button>
       </div>
     </form>

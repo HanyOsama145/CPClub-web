@@ -22,10 +22,10 @@ export default function Footer() {
         <FooterCol
           label="Connect"
           links={[
-            { href: "https://facebook.com", label: "Facebook", external: true },
-            { href: "https://instagram.com", label: "Instagram", external: true },
-            { href: "https://linkedin.com", label: "LinkedIn", external: true },
-            { href: "mailto:cpc@aast.edu", label: "cpc@aast.edu" },
+            { href: "https://www.facebook.com/AASTCPClub", label: "Facebook", external: true },
+            { href: "https://www.instagram.com/AASTCPClub", label: "Instagram", external: true },
+            { href: "https://www.linkedin.com/company/aastcpclub", label: "LinkedIn", external: true },
+            { href: "mailto:CpClub@aast.edu", label: "CpClub@aast.edu" },
           ]}
         />
       </div>
