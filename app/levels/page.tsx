@@ -63,7 +63,7 @@ export default function LevelsPage() {
     <>
       {/* HEADER */}
       <section className="bg-indigo text-smoke border-b border-smoke/10">
-        <div className="mx-auto max-w-[1240px] px-6 pt-16 pb-12">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 pt-12 sm:pt-16 pb-10 sm:pb-12">
           <div className="mono-label text-smoke/50 mb-6">§ TRAINING LEVELS</div>
           <h1 className="text-[clamp(36px,6vw,72px)] font-black leading-[0.90] tracking-tightest max-w-[14ch]">
             Three levels<span className="text-coral">.</span>
@@ -99,8 +99,8 @@ export default function LevelsPage() {
 
       {/* CTA */}
       <section className="bg-onyx text-smoke">
-        <div className="mx-auto max-w-[1240px] px-6 py-16 grid grid-cols-12 gap-6 items-end">
-          <h2 className="col-span-12 md:col-span-8 text-[clamp(28px,4.5vw,56px)] font-black leading-[0.95] tracking-tightest">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-12 gap-6 items-end">
+          <h2 className="col-span-12 md:col-span-8 text-[clamp(24px,4.5vw,56px)] font-black leading-[0.95] tracking-tightest">
             Not sure where you fit<span className="text-coral">?</span>
             <br />
             <span className="text-smoke/40">The entry exam decides.</span>
@@ -147,7 +147,7 @@ function LevelSection({ level, index }: { level: Level; index: number }) {
       id={`level-${level.number}`}
       className={`${bg} ${fg} border-t ${divider}`}
     >
-      <div className="mx-auto max-w-[1240px] px-6 py-20 md:py-24">
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-14 sm:py-20 md:py-24">
         {/* level masthead */}
         <div className="grid grid-cols-12 gap-6 items-end mb-14">
             <div className="col-span-12 md:col-span-7">
@@ -156,7 +156,7 @@ function LevelSection({ level, index }: { level: Level; index: number }) {
                   {level.label.toUpperCase()}
                 </span>
               </div>
-              <h2 className="text-[clamp(72px,12vw,200px)] font-black leading-[0.82] tracking-tightest">
+              <h2 className="text-[clamp(48px,12vw,200px)] font-black leading-[0.82] tracking-tightest">
                 Level <span className={tintText}>{level.number}</span>
               </h2>
             </div>

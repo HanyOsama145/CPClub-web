@@ -3,8 +3,8 @@ import Link from "next/link";
 export default function Footer() {
   return (
     <footer className="bg-onyx text-smoke">
-      <div className="mx-auto max-w-[1240px] px-6 py-16 grid grid-cols-2 md:grid-cols-12 gap-10 border-b border-smoke/10">
-        <div className="col-span-2 md:col-span-6">
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-8 sm:gap-10 border-b border-smoke/10">
+        <div className="col-span-1 sm:col-span-2 md:col-span-6">
           <p className="text-sm text-smoke/60 leading-relaxed max-w-[36ch]">
             The Competitive Programming Club at the Arab Academy for Science &
             Technology, Abu Qir branch.
@@ -31,7 +31,7 @@ export default function Footer() {
         />
       </div>
 
-      <div className="mx-auto max-w-[1240px] px-6 py-6 flex flex-col md:flex-row gap-4 md:items-center md:justify-between text-[12px] text-smoke/50">
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-6 flex flex-col md:flex-row gap-4 md:items-center md:justify-between text-[12px] text-smoke/50">
         <div className="mono-label">© {new Date().getFullYear()} CPC · AAST ABU QIR</div>
         <div className="mono-label">ALL VERDICTS RESERVED</div>
       </div>

@@ -4,7 +4,7 @@ export default function ContactPage() {
   return (
     <>
       <section className="bg-indigo text-smoke border-b border-[rgba(242,240,239,0.08)]">
-        <div className="mx-auto max-w-[1240px] px-6 pt-16 pb-12">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 pt-12 sm:pt-16 pb-10 sm:pb-12">
           <div className="mono-label text-smoke/50 mb-6">§ CONTACT</div>
           <div className="grid grid-cols-12 gap-6 items-end">
             <h1 className="col-span-12 md:col-span-9 text-[clamp(36px,6vw,72px)] font-black leading-[0.90] tracking-tightest">
@@ -12,7 +12,7 @@ export default function ContactPage() {
               <br />
               <span className="text-smoke/40">a message.</span>
             </h1>
-            <p className="col-span-12 md:col-span-3 text-sm text-smoke/70 leading-relaxed border-l border-[rgba(242,240,239,0.14)] pl-5">
+            <p className="col-span-12 md:col-span-3 text-sm text-smoke/70 leading-relaxed md:border-l border-[rgba(242,240,239,0.14)] md:pl-5">
               Sponsorships, collaborations, ECPC mirroring requests, or just a
               question about training — we answer within 48h.
             </p>
@@ -21,13 +21,13 @@ export default function ContactPage() {
       </section>
 
       <section className="bg-smoke">
-        <div className="mx-auto max-w-[1240px] px-6 py-20 grid grid-cols-12 gap-10">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-12 sm:py-20 grid grid-cols-12 gap-8 sm:gap-10">
           {/* Left: info */}
           <aside className="col-span-12 md:col-span-5">
             <InfoBlock label="EMAIL">
               <a
                 href="mailto:cpc@aast.edu"
-                className="text-[22px] font-medium hover:underline underline-offset-4"
+                className="text-[18px] sm:text-[22px] font-medium hover:underline underline-offset-4 break-all"
               >
                 cpc@aast.edu
               </a>

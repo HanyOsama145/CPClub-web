@@ -8,7 +8,7 @@ export default function HomePage() {
 
       {/* POWERED BY — RIC only, centered */}
       <section className="bg-smoke border-t border-onyx/10">
-        <div className="mx-auto max-w-[1240px] px-6 py-20 text-center">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-14 sm:py-20 text-center">
           <div className="mono-label text-onyx/50">POWERED BY</div>
 
           <a
@@ -20,7 +20,7 @@ export default function HomePage() {
             <img
               src="/RIC-blackk.PNG"
               alt="Regional Informatics Center · AAST"
-              className="h-40 md:h-56 w-auto object-contain mx-auto opacity-90 group-hover:opacity-100 transition-opacity"
+              className="h-28 sm:h-40 md:h-56 w-auto object-contain mx-auto opacity-90 group-hover:opacity-100 transition-opacity"
               draggable={false}
             />
           </a>

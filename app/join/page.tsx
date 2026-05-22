@@ -4,7 +4,7 @@ export default function JoinPage() {
   return (
     <>
       <section className="bg-indigo text-smoke border-b border-[rgba(242,240,239,0.08)]">
-        <div className="mx-auto max-w-[1240px] px-6 pt-16 pb-12">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 pt-12 sm:pt-16 pb-10 sm:pb-12">
           <div className="mono-label text-smoke/50 mb-6">§ JOIN CPCLUB</div>
           <div className="grid grid-cols-12 gap-6 items-end">
             <h1 className="col-span-12 md:col-span-9 text-[clamp(36px,6vw,72px)] font-black leading-[0.90] tracking-tightest">
@@ -13,7 +13,7 @@ export default function JoinPage() {
               <br />
               <span className="text-smoke/40">Start competing.</span>
             </h1>
-            <p className="col-span-12 md:col-span-3 text-sm text-smoke/70 leading-relaxed border-l border-[rgba(242,240,239,0.14)] pl-5">
+            <p className="col-span-12 md:col-span-3 text-sm text-smoke/70 leading-relaxed md:border-l border-[rgba(242,240,239,0.14)] md:pl-5">
               Open to all AAST students. Pick your level, fill in your details,
               and we&apos;ll take it from there.
             </p>
@@ -22,8 +22,8 @@ export default function JoinPage() {
       </section>
 
       <section className="bg-smoke">
-        <div className="mx-auto max-w-[1240px] px-6 py-20">
-          <div className="grid grid-cols-12 gap-10">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-12 sm:py-20">
+          <div className="grid grid-cols-12 gap-8 sm:gap-10">
             {/* Left side — info */}
             <div className="col-span-12 md:col-span-5">
               <div className="md:sticky md:top-24">

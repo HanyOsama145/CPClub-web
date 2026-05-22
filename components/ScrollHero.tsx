@@ -135,8 +135,8 @@ function IntroSection() {
         aria-hidden
       />
 
-      <div className="relative mx-auto max-w-[1240px] px-6 w-full py-28 md:py-40">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
+      <div className="relative mx-auto max-w-[1240px] px-4 sm:px-6 w-full py-16 sm:py-24 md:py-40">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-center">
           <div>
             <motion.div
               className="mono-label text-smoke/40 mb-5"
@@ -214,8 +214,7 @@ function IntroSection() {
             <img
               src="/CPClub Logo.png"
               alt="CPC"
-              className="object-contain"
-              style={{ width: 400, height: 400, maxWidth: "100%" }}
+              className="object-contain w-[200px] h-[200px] sm:w-[280px] sm:h-[280px] md:w-[340px] md:h-[340px] lg:w-[400px] lg:h-[400px]"
               draggable={false}
             />
           </motion.div>
@@ -325,18 +324,18 @@ function ChapterSection({
       </p>
 
       {/* facts row */}
-      <div className={["mt-8 grid grid-cols-3 border-t pt-6", factBorder].join(" ")}>
+      <div className={["mt-6 sm:mt-8 grid grid-cols-3 border-t pt-5 sm:pt-6 gap-3 sm:gap-4", factBorder].join(" ")}>
         {chapter.facts.map((f) => (
           <div key={f.label} className="flex flex-col">
             <span
               className={[
-                "text-[20px] md:text-[24px] font-black leading-none tracking-tightest",
+                "text-[18px] sm:text-[20px] md:text-[24px] font-black leading-none tracking-tightest",
                 tintText,
               ].join(" ")}
             >
               {f.value}
             </span>
-            <span className={["mono-label mt-1.5", mutedSoftClass].join(" ")}>
+            <span className={["mono-label mt-1 sm:mt-1.5 text-[9px] sm:text-[11px]", mutedSoftClass].join(" ")}>
               {f.label}
             </span>
           </div>
@@ -389,8 +388,8 @@ function ChapterSection({
         </div>
       </div>
 
-      <div className="relative mx-auto max-w-[1240px] px-6 w-full py-28 md:py-36 pt-20 md:pt-28">
-        <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
+      <div className="relative mx-auto max-w-[1240px] px-4 sm:px-6 w-full py-16 sm:py-24 md:py-36 pt-16 sm:pt-20 md:pt-28">
+        <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-center">
           {chapter.logoSide === "left" ? (
             <>
               {logoBlock}

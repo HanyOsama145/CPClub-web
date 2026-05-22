@@ -79,7 +79,7 @@ export default function ContactForm() {
         />
       </div>
 
-      <div className="pt-4 border-t border-onyx/10 flex items-center justify-between">
+      <div className="pt-4 border-t border-onyx/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <span className="mono-label text-onyx/40">RESPONSE WINDOW · 48H</span>
         <button
           type="submit"
