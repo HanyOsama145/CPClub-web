@@ -55,8 +55,8 @@ const chapters: Chapter[] = [
     logoSide: "right",
     tint: "smoke",
     logoSrc: "/logo_CPC.png",
-    cropPos: "58% 49%",
-    cropSize: "430%",
+    cropPos: "115% 48%",
+    cropSize: "125%",
     facts: [
       { value: "20+", label: "Topics Covered" },
       { value: "100+", label: "Practice Problems" },
