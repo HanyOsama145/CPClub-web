@@ -9,13 +9,12 @@ export default function Footer() {
             The Competitive Programming Club at the Arab Academy for Science &
             Technology, Abu Qir branch.
           </p>
-          <p className="mt-6 mono-label text-smoke/40">EST · AAST ABU QIR</p>
         </div>
 
         <FooterCol
           label="Club"
           links={[
-            { href: "/events", label: "Events & Contests" },
+            { href: "/events", label: "Events" },
             { href: "/join", label: "Join Us" },
             { href: "/contact", label: "Contact" },
           ]}
@@ -32,8 +31,7 @@ export default function Footer() {
       </div>
 
       <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-6 flex flex-col md:flex-row gap-4 md:items-center md:justify-between text-[12px] text-smoke/50">
-        <div className="mono-label">© {new Date().getFullYear()} CPC · AAST ABU QIR</div>
-        <div className="mono-label">ALL VERDICTS RESERVED</div>
+        <div className="mono-label">@CPCLUB {new Date().getFullYear()}</div>
       </div>
     </footer>
   );
