@@ -1,6 +1,9 @@
 import JoinForm from "@/components/JoinForm";
+import config from "@/data/config.json";
 
 export default function JoinPage() {
+  const open = config.registrationOpen;
+
   return (
     <>
       <section className="bg-indigo text-smoke border-b border-[rgba(242,240,239,0.08)]">
@@ -27,16 +30,12 @@ export default function JoinPage() {
             {/* Left side — info */}
             <div className="col-span-12 md:col-span-5">
               <div className="md:sticky md:top-24">
-                <div className="mono-label text-onyx/50 mb-6">§ FAQs</div>
+                <div className="mono-label text-onyx/50 mb-6">FAQs</div>
 
                 <div className="border-t border-onyx/10">
                   <FaqItem
                     q="Do I need prior experience?"
                     a="Not at all. Level 0 starts from scratch — if you know basic programming, you're good to go."
-                  />
-                  <FaqItem
-                    q="What's the time commitment?"
-                    a="Around 4–6 hours per week: one training session, one practice round, and self-study."
                   />
                   <FaqItem
                     q="When do applications close?"
@@ -74,14 +73,39 @@ export default function JoinPage() {
               </div>
             </div>
 
-            {/* Right side — form */}
+            {/* Right side — form or closed message */}
             <div className="col-span-12 md:col-span-7">
-              <div className="mono-label text-onyx/50 mb-6">
-                § APPLICATION FORM
-              </div>
-              <div className="border border-onyx/10 rounded-[6px] bg-white p-6 md:p-8">
-                <JoinForm />
-              </div>
+              {open ? (
+                <>
+                  <div className="mono-label text-onyx/50 mb-6">
+                    Registration Form
+                  </div>
+                  <div className="border border-onyx/10 rounded-[6px] bg-white p-6 md:p-8">
+                    <JoinForm />
+                  </div>
+                </>
+              ) : (
+                <div className="border border-onyx/10 rounded-[6px] bg-white p-8 md:p-12 text-center">
+                  <div className="mono-label inline-block bg-coral/15 text-coral px-2 py-0.5 mb-6">
+                    REGISTRATION CLOSED
+                  </div>
+                  <h3 className="text-[clamp(22px,3vw,30px)] font-black tracking-tight">
+                    Registration is currently closed for the season.
+                  </h3>
+                  <p className="mt-4 text-[14px] text-onyx/55 leading-relaxed max-w-[44ch] mx-auto">
+                    Registration for the current season has ended. Follow us on
+                    social media to be notified when the next season opens.
+                  </p>
+                  <a
+                    href="https://www.facebook.com/AASTCPClub"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 mt-8 px-5 py-2.5 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors"
+                  >
+                    Follow CPClub <span className="font-mono">→</span>
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         </div>

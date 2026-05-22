@@ -38,7 +38,7 @@ export default function EventsPage() {
       <section className="bg-indigo text-smoke border-b border-[rgba(242,240,239,0.08)]">
         <div className="mx-auto max-w-[1240px] px-4 sm:px-6 pt-12 sm:pt-16 pb-10 sm:pb-12">
           <div className="mono-label text-smoke/50 mb-6">
-            § EVENTS &amp; CONTESTS
+            EVENTS &amp; CONTESTS
           </div>
           <div className="grid grid-cols-12 gap-6 items-end">
             <h1 className="col-span-12 md:col-span-9 text-[clamp(36px,6vw,72px)] font-black leading-[0.90] tracking-tightest">
@@ -59,9 +59,6 @@ export default function EventsPage() {
       <section className="bg-smoke">
         <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-12 sm:py-20">
           <div className="grid grid-cols-12 gap-4 sm:gap-6 mb-8 sm:mb-10 items-end">
-            <div className="col-span-12 md:col-span-3 mono-label text-onyx/50">
-              § 01 / LATEST
-            </div>
             <div className="col-span-12 md:col-span-9">
               <h2 className="text-[clamp(28px,4vw,48px)] font-black leading-none tracking-tighter">
                 Latest posts.

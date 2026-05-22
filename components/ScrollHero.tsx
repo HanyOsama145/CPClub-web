@@ -306,9 +306,6 @@ function ChapterSection({
       className="flex flex-col justify-center"
       style={{ y: translateText, opacity: opacityText }}
     >
-      <div className={["mono-label mb-4", mutedSoftClass].join(" ")}>
-        {chapter.tag}
-      </div>
       <h2 className="text-[clamp(32px,4.5vw,56px)] font-black leading-[0.92] tracking-tightest">
         {chapter.word}
         <span className="text-coral">.</span>
@@ -375,20 +372,8 @@ function ChapterSection({
         <div className="absolute inset-0 grid-bg pointer-events-none" aria-hidden />
       )}
 
-      {/* meta strip */}
-      <div className="absolute top-0 left-0 right-0 z-[1]">
-        <div
-          className={[
-            "mx-auto max-w-[1240px] px-6 h-14 flex items-center justify-between mono-label",
-            mutedSoftClass,
-          ].join(" ")}
-        >
-          <span>0{index} / 03</span>
-          <span>{chapter.tag}</span>
-        </div>
-      </div>
 
-      <div className="relative mx-auto max-w-[1240px] px-4 sm:px-6 w-full py-16 sm:py-24 md:py-36 pt-16 sm:pt-20 md:pt-28">
+      <div className="relative mx-auto max-w-[1240px] px-4 sm:px-6 w-full py-16 sm:py-24 md:py-36">
         <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-center">
           {chapter.logoSide === "left" ? (
             <>
