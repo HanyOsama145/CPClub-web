@@ -23,11 +23,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
     }
 
+    const SHEET_SECRET = process.env.GOOGLE_SHEET_SECRET;
+
     // Send to Google Apps Script webhook with season info
     const res = await fetch(SHEET_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        secret: SHEET_SECRET,
         season: config.season,
         timestamp: new Date().toISOString(),
         name,
