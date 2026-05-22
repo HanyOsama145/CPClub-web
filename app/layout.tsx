@@ -25,9 +25,18 @@ const dmMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "CPC · Competitive Programming Club · AAST Abu Qir",
+  title: "CPClub",
   description:
     "The Competitive Programming Club at AAST Abu Qir — training students for ICPC, ECPC, and Codeforces rated rounds since 2022.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
+  manifest: "/site.webmanifest",
 };
 
 export default function RootLayout({

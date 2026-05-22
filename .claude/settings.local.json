@@ -11,7 +11,13 @@
       "Bash(curl -sL -H \"User-Agent: Mozilla/5.0\" \"https://gwfh.mranftl.com/api/fonts/dm-mono?download=zip&subsets=latin&variants=regular,500\" -o dmmono.zip)",
       "PowerShell(head -30)",
       "Bash(grep -E \"h-\\\\[|w-\\\\[|h-[0-9]{2,}\")",
-      "Bash(npx next *)"
+      "Bash(npx next *)",
+      "Bash(npx sharp-cli *)",
+      "Bash(npx identify *)",
+      "Bash(python3 -c \"from PIL import Image; img=Image.open\\('public/logo_CPC.png'\\); print\\(img.size\\)\")",
+      "Bash(npm ls *)",
+      "Bash(node -e ' *)",
+      "Bash(npm uninstall *)"
     ]
   }
 }
