@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Resend } from "resend";
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,41 +10,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 });
     }
 
-    const RESEND_KEY = process.env.RESEND_API_KEY;
+    const resend = new Resend(process.env.RESEND_API_KEY);
 
-    if (!RESEND_KEY) {
-      console.error("RESEND_API_KEY env var not set");
-      return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
-    }
-
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_KEY}`,
-      },
-      body: JSON.stringify({
-        from: "CPClub Website <onboarding@resend.dev>",
-        to: "CpClub@aast.edu",
-        subject: `[${topic || "GENERAL"}] ${subject}`,
-        html: `
-          <h2>New Contact Form Submission</h2>
+    const { error } = await resend.emails.send({
+      from: `CPClub Contact <contact@send.cpclub.dev>`,
+      to: ["cpc@aast.edu"],
+      replyTo: email,
+      subject: `[${topic || "GENERAL"}] ${subject}`,
+      html: `
+        <div style="font-family: sans-serif; max-width: 600px;">
+          <h2 style="margin-bottom: 4px;">New Contact Form Submission</h2>
+          <hr style="border: 1px solid #eee;" />
           <p><strong>From:</strong> ${name} (${email})</p>
-          <p><strong>Topic:</strong> ${topic || "General"}</p>
+          <p><strong>Topic:</strong> ${topic || "GENERAL"}</p>
           <p><strong>Subject:</strong> ${subject}</p>
-          <hr />
-          <p>${message.replace(/\n/g, "<br />")}</p>
-          <hr />
+          <hr style="border: 1px solid #eee;" />
+          <p style="white-space: pre-wrap;">${message}</p>
+          <hr style="border: 1px solid #eee;" />
           <p style="color: #999; font-size: 12px;">Sent from cpclub.dev contact form</p>
-        `,
-        reply_to: email,
-      }),
+        </div>
+      `,
     });
 
-    if (!res.ok) {
-      const errorData = await res.json();
-      console.error("Resend error:", errorData);
-      throw new Error(`Resend responded with ${res.status}`);
+    if (error) {
+      console.error("Resend error:", error);
+      return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
