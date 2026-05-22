@@ -1,4 +1,3 @@
-import Link from "next/link";
 import postsData from "@/data/posts.json";
 
 /*
@@ -78,22 +77,6 @@ export default function EventsPage() {
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="bg-onyx text-smoke">
-        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-12 gap-6 items-center">
-          <p className="col-span-12 md:col-span-8 text-xl sm:text-2xl md:text-3xl font-black leading-tight tracking-tight">
-            Want your handle on next week&apos;s scoreboard?
-          </p>
-          <div className="col-span-12 md:col-span-4 md:text-right">
-            <Link
-              href="/join"
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-coral text-smoke text-[14px] font-medium rounded-[4px] hover:bg-[#ff6b6b] transition-colors"
-            >
-              Apply to CPC <span className="font-mono">→</span>
-            </Link>
-          </div>
-        </div>
-      </section>
     </>
   );
 }
