@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
 
     const { error } = await resend.emails.send({
       from: `CPClub Contact <contact@cpclub.dev>`,
-      to: ["cpc@aast.edu"],
+      to: ["cpclub@aast.edu"],
       replyTo: email,
       subject: `[${topic || "GENERAL"}] ${subject}`,
       html: `
