@@ -334,7 +334,15 @@ export default function ChatWidget() {
   };
 
   const formatText = (text: string) => {
-    return text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>");
+    // First escape HTML to prevent XSS from AI output
+    const escaped = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+    // Then apply safe formatting (bold, line breaks)
+    return escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>");
   };
 
   const handleResetChat = () => {

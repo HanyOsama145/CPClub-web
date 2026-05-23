@@ -43,14 +43,14 @@ var dotenv = require("dotenv");
 var path_1 = require("path");
 // Load environment variables from .env.local
 dotenv.config({ path: path_1.default.resolve(process.cwd(), ".env.local") });
-// Firebase config provided by user
+// Firebase config — loaded from environment variables (DO NOT hardcode secrets)
 var firebaseConfig = {
-    apiKey: "AIzaSyC_9o12ByZofdGg7YIW-qwGSdHgGeNe29o",
-    authDomain: "cpc-training-7c305.firebaseapp.com",
-    projectId: "cpc-training-7c305",
-    storageBucket: "cpc-training-7c305.appspot.com",
-    messagingSenderId: "611158004257",
-    appId: "1:611158004257:web:9c514b27915b1e15edc960"
+    apiKey: process.env.FIREBASE_API_KEY || "",
+    authDomain: process.env.FIREBASE_AUTH_DOMAIN || "",
+    projectId: process.env.FIREBASE_PROJECT_ID || "",
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET || "",
+    messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || "",
+    appId: process.env.FIREBASE_APP_ID || ""
 };
 // Supabase config
 var supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";

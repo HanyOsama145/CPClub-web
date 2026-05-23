@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-// Initialize Supabase admin client for database operations bypassing RLS
+// Public client for read operations (respects RLS)
+const supabasePublic = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(),
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!.trim()
+);
+
+// Admin client for write operations (bypasses RLS)
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(),
   process.env.SUPABASE_SERVICE_ROLE_KEY!.trim()
@@ -9,14 +15,14 @@ const supabaseAdmin = createClient(
 
 export async function GET() {
   try {
-    const { data: events, error } = await supabaseAdmin
+    const { data: events, error } = await supabasePublic
       .from("events")
-      .select("*")
+      .select("id, title, date, description, image, link, created_at")
       .order("created_at", { ascending: false });
 
     if (error) throw error;
     return NextResponse.json(events || []);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error fetching events:", error);
     return NextResponse.json({ message: "Failed to fetch events" }, { status: 500 });
   }
@@ -57,19 +63,28 @@ export async function POST(req: Request) {
     const eventData = await req.json();
     const { title, date, description, image, link } = eventData;
 
-    if (!title || !date) {
+    if (!title || !date || typeof title !== "string" || typeof date !== "string") {
       return NextResponse.json({ message: "Title and Date are required" }, { status: 400 });
     }
+
+    if (title.length > 300 || date.length > 100) {
+      return NextResponse.json({ message: "Input too long" }, { status: 400 });
+    }
+
+    // Validate optional fields are strings and within limits
+    const safeDescription = typeof description === "string" ? description.slice(0, 2000) : "";
+    const safeImage = typeof image === "string" ? image.slice(0, 1000) : "";
+    const safeLink = typeof link === "string" ? link.slice(0, 1000) : "";
 
     const { data: newEvent, error: insertError } = await supabaseAdmin
       .from("events")
       .insert([
         {
-          title,
-          date,
-          description,
-          image,
-          link
+          title: title.slice(0, 300),
+          date: date.slice(0, 100),
+          description: safeDescription,
+          image: safeImage,
+          link: safeLink
         }
       ])
       .select()

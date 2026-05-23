@@ -60,10 +60,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (fetchError || !data) {
         console.warn("No user profile found:", fetchError?.message);
-        setRole("coach");
-        setUserName("User");
+        setRole(null);
+        setUserName(null);
         setIsAlsoCoach(false);
-        return "coach";
+        return null;
       }
 
       setRole(data.role || "coach");
@@ -74,9 +74,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return data.role;
     } catch (err) {
       console.error("Error fetching user data:", err);
-      setRole("coach");
-      setUserName("User");
-      return "coach";
+      setRole(null);
+      setUserName(null);
+      return null;
     }
   };
 
@@ -95,7 +95,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } else if (signInError.message.includes("Email not confirmed")) {
           errorMessage = "Please confirm your email first.";
         } else {
-          errorMessage = signInError.message;
+          errorMessage = "Failed to login. Please try again.";
         }
         setError(errorMessage);
         throw new Error(errorMessage);
@@ -142,12 +142,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (signUpError) {
         let errorMessage = "Failed to create account. Please try again.";
-        if (signUpError.message.includes("already registered")) {
-          errorMessage = "An account with this email already exists.";
-        } else if (signUpError.message.includes("Password")) {
-          errorMessage = "Password should be at least 6 characters.";
+        if (signUpError.message.includes("Password")) {
+          errorMessage = "Password should be at least 8 characters.";
         } else {
-          errorMessage = signUpError.message;
+          // Generic message to prevent account enumeration
+          errorMessage = "Failed to create account. Please check your details and try again.";
         }
         setError(errorMessage);
         throw new Error(errorMessage);

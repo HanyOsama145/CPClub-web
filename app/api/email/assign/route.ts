@@ -2,13 +2,68 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { createClient } from "@supabase/supabase-js";
 
+// HTML escape utility to prevent injection
+function escapeHtml(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 export async function POST(req: Request) {
   try {
+    // 1. Authenticate the user
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+    const token = authHeader.replace("Bearer ", "");
+
+    const supabaseAnon = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(),
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!.trim()
+    );
+    const { data: { user }, error: authError } = await supabaseAnon.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json({ message: "Invalid token" }, { status: 401 });
+    }
+
+    // 2. Verify admin role
+    const supabaseAdmin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(),
+      process.env.SUPABASE_SERVICE_ROLE_KEY!.trim()
+    );
+
+    const { data: userData, error: userError } = await supabaseAdmin
+      .from("users")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (userError || userData?.role !== "admin") {
+      return NextResponse.json({ message: "Forbidden: Admin access required" }, { status: 403 });
+    }
+
+    // 3. Parse and validate request body
     const { taskId, taskTitle, taskType, deadline, assignedCoachIds, assignedBy } = await req.json();
 
-    if (!assignedCoachIds || assignedCoachIds.length === 0) {
+    if (!assignedCoachIds || !Array.isArray(assignedCoachIds) || assignedCoachIds.length === 0) {
       return NextResponse.json({ message: "No coaches assigned" }, { status: 400 });
     }
+
+    // Validate that assignedCoachIds are strings
+    const validIds = assignedCoachIds.filter((id: unknown) => typeof id === "string" && id.length > 0 && id.length <= 100);
+    if (validIds.length === 0) {
+      return NextResponse.json({ message: "Invalid coach IDs" }, { status: 400 });
+    }
+
+    // Validate input lengths
+    const safeTaskTitle = typeof taskTitle === "string" ? taskTitle.slice(0, 200) : "Untitled";
+    const safeTaskType = typeof taskType === "string" ? taskType.slice(0, 100) : "";
+    const safeAssignedBy = typeof assignedBy === "string" ? assignedBy.slice(0, 100) : "Admin";
 
     const resendApiKey = process.env.RESEND_API_KEY;
     if (!resendApiKey) {
@@ -16,15 +71,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Email service not configured" }, { status: 500 });
     }
 
-    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
-    const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
-    const supabase = createClient(supabaseUrl, supabaseKey);
-
     // Fetch emails of assigned coaches
-    const { data: coaches, error: fetchError } = await supabase
+    const { data: coaches, error: fetchError } = await supabaseAdmin
       .from("users")
       .select("email, name")
-      .in("id", assignedCoachIds);
+      .in("id", validIds);
 
     if (fetchError || !coaches || coaches.length === 0) {
       console.error("Error fetching coach emails:", fetchError);
@@ -34,13 +85,13 @@ export async function POST(req: Request) {
     const resend = new Resend(resendApiKey);
 
     const emailsToSend = coaches.map((coach) => {
-      const coachName = coach.name || "Coach";
-      const adminName = assignedBy || "Admin";
+      const coachName = escapeHtml(coach.name || "Coach");
+      const adminName = escapeHtml(safeAssignedBy);
       
       return {
         from: "CPC Training <notifications@cpclub.dev>",
         to: coach.email,
-        subject: `New Task Assigned: ${taskTitle}`,
+        subject: `New Task Assigned: ${safeTaskTitle}`,
         html: `
         <!DOCTYPE html>
         <html>
@@ -130,13 +181,13 @@ export async function POST(req: Request) {
               
               <div class="detail-row">
                 <div class="detail-label">Task:</div>
-                <div class="detail-value"><strong>${taskTitle}</strong></div>
+                <div class="detail-value"><strong>${escapeHtml(safeTaskTitle)}</strong></div>
               </div>
               
-              ${taskType ? `
+              ${safeTaskType ? `
               <div class="detail-row">
                 <div class="detail-label">Type:</div>
-                <div class="detail-value">${taskType}</div>
+                <div class="detail-value">${escapeHtml(safeTaskType)}</div>
               </div>
               ` : ''}
               
@@ -159,7 +210,7 @@ export async function POST(req: Request) {
             </div>
             
             <center>
-              <a href="https://cpclub.me/tasks" class="button">
+              <a href="https://cpclub.dev/signin" class="button">
                 View Task
               </a>
             </center>
@@ -177,13 +228,13 @@ export async function POST(req: Request) {
         </html>
         `,
         text: `
-Hi ${coachName},
+Hi ${coach.name || "Coach"},
 
-You have been assigned a new task by ${adminName}.
+You have been assigned a new task by ${safeAssignedBy}.
 
 Task Details:
-- Task: ${taskTitle}
-${taskType ? `- Type: ${taskType}` : ''}
+- Task: ${safeTaskTitle}
+${safeTaskType ? `- Type: ${safeTaskType}` : ''}
 ${deadline ? `- Deadline: ${deadline}` : ''}
 - Status: Pending
 
@@ -199,7 +250,7 @@ This is an automated notification from CPC Task Management System.
 
     if (error) {
       console.error("Resend batch error:", error);
-      return NextResponse.json({ message: "Failed to send emails", error }, { status: 500 });
+      return NextResponse.json({ message: "Failed to send emails" }, { status: 500 });
     }
 
     return NextResponse.json({ message: "Emails sent successfully", data });

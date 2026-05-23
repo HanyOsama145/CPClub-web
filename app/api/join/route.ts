@@ -11,9 +11,23 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { name, email, phone, college, year, registration, level } = body;
 
-    // Validate required fields
-    if (!name || !email || !phone || !college || !year || !registration || !level) {
+    // Type + presence validation
+    if (!name || !email || !phone || !college || !year || !registration || !level ||
+        typeof name !== "string" || typeof email !== "string" || typeof phone !== "string" ||
+        typeof college !== "string" || typeof year !== "string" || typeof registration !== "string" ||
+        typeof level !== "string") {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 });
+    }
+
+    // Length validation
+    if (name.length > 200 || email.length > 200 || phone.length > 30 ||
+        college.length > 200 || year.length > 50 || registration.length > 50 || level.length > 20) {
+      return NextResponse.json({ error: "Input too long" }, { status: 400 });
+    }
+
+    // Email format validation
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: "Invalid email format" }, { status: 400 });
     }
 
     const SHEET_URL = process.env.GOOGLE_SHEET_WEBHOOK;
@@ -33,13 +47,13 @@ export async function POST(req: NextRequest) {
         secret: SHEET_SECRET,
         season: config.season,
         timestamp: new Date().toISOString(),
-        name,
-        email,
-        phone,
-        college,
-        year,
-        registration,
-        level,
+        name: name.slice(0, 200),
+        email: email.slice(0, 200),
+        phone: phone.slice(0, 30),
+        college: college.slice(0, 200),
+        year: year.slice(0, 50),
+        registration: registration.slice(0, 50),
+        level: level.slice(0, 20),
       }),
     });
 

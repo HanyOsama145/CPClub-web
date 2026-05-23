@@ -13,9 +13,10 @@ const MODEL_NAME = "gpt-4o-mini";
 
 // ==================== MULTI-KEY ROTATION ====================
 const ALL_TOKENS = (() => {
-  // Read tokens from process.env (Next.js client-side prefix: NEXT_PUBLIC_)
-  const multi = process.env.NEXT_PUBLIC_GITHUB_TOKENS;
-  const single = process.env.NEXT_PUBLIC_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
+  // Prefer server-side env vars (no NEXT_PUBLIC_ prefix)
+  // If these are empty, fall back to NEXT_PUBLIC_ versions for backward compat
+  const multi = process.env.GITHUB_TOKENS || process.env.NEXT_PUBLIC_GITHUB_TOKENS;
+  const single = process.env.GITHUB_TOKEN || process.env.NEXT_PUBLIC_GITHUB_TOKEN;
   const raw = multi || single || "";
   const tokens = raw
     .split(",")

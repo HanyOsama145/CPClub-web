@@ -1,10 +1,10 @@
 import type { Task, User } from "./db";
 
-// Your Google Spreadsheet ID (extracted from the URL)
-const SPREADSHEET_ID = "1hesj8wf30lB1MVHpYuSvgxussG1UIuH-PFZ9W8sVnOk";
+// Google Spreadsheet ID — loaded from environment variable
+const SPREADSHEET_ID = process.env.NEXT_PUBLIC_GOOGLE_SPREADSHEET_ID || "1hesj8wf30lB1MVHpYuSvgxussG1UIuH-PFZ9W8sVnOk";
 
-// Google Apps Script Web App URL
-const APPS_SCRIPT_URL: string = "https://script.google.com/macros/s/AKfycbwDnTd8L6vc_3oUft_Zw57tYmUmbws8wDyR3U605Y9_PFeizLmCi-YAWjYlyuJcSTxv/exec";
+// Google Apps Script Web App URL — loaded from environment variable
+const APPS_SCRIPT_URL: string = process.env.NEXT_PUBLIC_GOOGLE_APPS_SCRIPT_URL || "";
 
 /**
  * Format tasks data for Google Sheets with detailed task information followed by summary

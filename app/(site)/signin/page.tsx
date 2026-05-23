@@ -16,6 +16,8 @@ function SignInForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState<number>(0);
 
   useEffect(() => {
     setMounted(true);
@@ -27,15 +29,42 @@ function SignInForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedRole !== "coach") return;
+
+    // Check lockout
+    const now = Date.now();
+    if (lockoutUntil > now) {
+      const secondsLeft = Math.ceil((lockoutUntil - now) / 1000);
+      setError(`Too many failed attempts. Please wait ${secondsLeft} seconds.`);
+      return;
+    }
+
     setError("");
     setLoading(true);
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) {
-        setError(signInError.message.includes("Invalid login") ? "Invalid email or password." : signInError.message);
+        const newAttempts = failedAttempts + 1;
+        setFailedAttempts(newAttempts);
+
+        // Progressive lockout: 5 attempts = 30s, 10 attempts = 60s, 15+ = 120s
+        if (newAttempts >= 15) {
+          setLockoutUntil(Date.now() + 120000);
+          setError("Too many failed attempts. Account locked for 2 minutes.");
+        } else if (newAttempts >= 10) {
+          setLockoutUntil(Date.now() + 60000);
+          setError("Too many failed attempts. Please wait 60 seconds.");
+        } else if (newAttempts >= 5) {
+          setLockoutUntil(Date.now() + 30000);
+          setError("Too many failed attempts. Please wait 30 seconds.");
+        } else {
+          setError("Invalid email or password.");
+        }
         setLoading(false);
         return;
       }
+      // Reset on success
+      setFailedAttempts(0);
+      setLockoutUntil(0);
       router.push("/dashboard");
     } catch {
       setError("Something went wrong. Please try again.");

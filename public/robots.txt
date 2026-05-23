@@ -1,0 +1,12 @@
+# Crawl rules for cpclub.dev
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /dashboard/*
+Disallow: /api/
+Disallow: /api/*
+Disallow: /signin
+Disallow: /reset-password
+
+# Sitemap
+Sitemap: https://cpclub.dev/sitemap.xml
