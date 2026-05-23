@@ -166,42 +166,67 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    let initialLoad = true;
+    let mounted = true;
 
-    // Listen to auth state changes (this also fires on initial load)
+    const initSession = async () => {
+      try {
+        // Race getSession against a 1-second timeout in case local storage is corrupted/hanging
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise<{ data: { session: null }, error: Error }>((_, reject) => 
+          setTimeout(() => reject(new Error("getSession timeout")), 1500)
+        );
+        
+        const { data: { session } } = await Promise.race([sessionPromise, timeoutPromise]);
+        const currentUser = session?.user || null;
+        
+        if (mounted) setUser(currentUser);
+        // Immediately unblock the UI so DashboardPage can show its LoadingScreen if needed
+        if (mounted) setLoading(false);
+
+        if (currentUser) {
+          await fetchUserData(currentUser.id);
+        } else {
+          if (mounted) {
+            setRole(null);
+            setUserName(null);
+            setUserPhotoURL(null);
+            setUserProfile({});
+            setIsAlsoCoach(false);
+          }
+        }
+      } catch (err) {
+        console.warn("Session init fallback (timeout or error):", err);
+        // If it times out, we still unblock the UI. onAuthStateChange will eventually catch up if they are logged in.
+        if (mounted) setLoading(false);
+      }
+    };
+
+    initSession();
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (_event === 'INITIAL_SESSION') return;
+      
       const currentUser = session?.user || null;
-      setUser(currentUser);
+      if (mounted) setUser(currentUser);
 
       if (currentUser) {
         await fetchUserData(currentUser.id);
       } else {
-        setRole(null);
-        setUserName(null);
-        setUserPhotoURL(null);
-        setUserProfile({});
-        setIsAlsoCoach(false);
-      }
-
-      if (initialLoad) {
-        initialLoad = false;
-        setLoading(false);
+        if (mounted) {
+          setRole(null);
+          setUserName(null);
+          setUserPhotoURL(null);
+          setUserProfile({});
+          setIsAlsoCoach(false);
+        }
       }
     });
 
-    // Fallback: if onAuthStateChange doesn't fire within 2s, stop loading
-    const timeout = setTimeout(() => {
-      if (initialLoad) {
-        initialLoad = false;
-        setLoading(false);
-      }
-    }, 2000);
-
     return () => {
+      mounted = false;
       subscription.unsubscribe();
-      clearTimeout(timeout);
     };
   }, []);
 
@@ -228,7 +253,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 };

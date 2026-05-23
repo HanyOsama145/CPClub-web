@@ -12,6 +12,7 @@ import CoachDashboard from "@/components/dashboard/CoachDashboard";
 import NotificationBell from "@/components/dashboard/NotificationBell";
 import ProfilePage from "@/components/dashboard/ProfilePage";
 import ChatWidget from "@/components/dashboard/ChatWidget";
+import AdminEvents from "@/components/dashboard/AdminEvents";
 
 function AdminLayout() {
   const [activePage, setActivePage] = useState("dashboard");
@@ -23,6 +24,8 @@ function AdminLayout() {
         return <AdminDashboard setActivePage={setActivePage} />;
       case "tasks":
         return <AdminTasks />;
+      case "events":
+        return <AdminEvents />;
       case "calendar":
         return <AdminCalendar />;
       case "profile":

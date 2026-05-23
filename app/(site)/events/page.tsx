@@ -1,27 +1,14 @@
-import postsData from "@/data/posts.json";
+import { createClient } from "@supabase/supabase-js";
 
-/*
-  ─── HOW TO ADD A NEW POST ──────────────────────────────
-  1. Open data/posts.json
-  2. Add a new object at the TOP of the array:
+export const revalidate = 60; // Revalidate every 60 seconds
 
-     {
-       "title": "Post Title Here",
-       "date": "19 MAY 2025",
-       "description": "Short description of the post.",
-       "image": "",
-       "link": "https://facebook.com/AASTCPClub/posts/..."
-     }
-
-  3. For the image: right-click the Facebook post image
-     → "Copy image address" → paste as the "image" value.
-     Leave "" for no image.
-
-  4. Push to GitHub — Vercel auto-deploys.
-  ──────────────────────────────────────────────────────────
-*/
+// Initialize a generic Supabase client for reading public data
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
 
 type Post = {
+  id?: string;
   title: string;
   date: string;
   description: string;
@@ -29,9 +16,14 @@ type Post = {
   link: string;
 };
 
-const posts: Post[] = postsData;
+export default async function EventsPage() {
+  // Fetch events from Supabase securely on the server
+  const { data: postsData } = await supabase
+    .from("events")
+    .select("*")
+    .order("created_at", { ascending: false });
 
-export default function EventsPage() {
+  const posts: Post[] = postsData || [];
   return (
     <>
       {/* HEADER */}
