@@ -32,6 +32,23 @@ create policy "Users can update own profile" on public.users
 create policy "Users can insert own profile" on public.users
   for insert with check (auth.uid() = id);
 
+-- VULNERABILITY FIX: Prevent users from updating their own role (Privilege Escalation)
+create or replace function public.enforce_role_immutability()
+returns trigger as $$
+begin
+  -- If the user is trying to change their role, and they are not a service_role (backend server)
+  if new.role is distinct from old.role and auth.jwt()->>'role' != 'service_role' then
+    -- Force the role to stay the same
+    new.role := old.role;
+  end if;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger prevent_role_update
+  before update on public.users
+  for each row execute procedure public.enforce_role_immutability();
+
 -- 2. TASKS TABLE
 create table public.tasks (
   id uuid default gen_random_uuid() primary key,
@@ -128,7 +145,7 @@ begin
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data->>'name', 'User'),
-    coalesce(new.raw_user_meta_data->>'role', 'coach')
+    'coach' -- VULNERABILITY FIX: Hardcoded to prevent Poisoned Signup attacks
   );
   return new;
 end;
