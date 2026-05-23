@@ -641,10 +641,13 @@ export const notifyTaskAssignment = async (
 
     // 2. Trigger email notifications
     if (typeof window !== "undefined") {
+      const { data: { session } } = await supabase.auth.getSession();
+      
       fetch("/api/email/assign", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(session?.access_token ? { "Authorization": `Bearer ${session.access_token}` } : {})
         },
         body: JSON.stringify({
           taskId,

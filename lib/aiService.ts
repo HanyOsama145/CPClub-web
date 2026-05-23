@@ -7,47 +7,14 @@ import {
 } from "./db";
 import type { Task, User } from "./db";
 
-// ==================== CONFIG ====================
-const API_URL = "https://models.inference.ai.azure.com/chat/completions";
-const MODEL_NAME = "gpt-4o-mini";
-
-// ==================== MULTI-KEY ROTATION ====================
-const ALL_TOKENS = (() => {
-  // Prefer server-side env vars (no NEXT_PUBLIC_ prefix)
-  // If these are empty, fall back to NEXT_PUBLIC_ versions for backward compat
-  const multi = process.env.GITHUB_TOKENS || process.env.NEXT_PUBLIC_GITHUB_TOKENS;
-  const single = process.env.GITHUB_TOKEN || process.env.NEXT_PUBLIC_GITHUB_TOKEN;
-  const raw = multi || single || "";
-  const tokens = raw
-    .split(",")
-    .map((t) => t.trim())
-    .filter((t) => t.length > 10 && t !== "your_github_token_here");
-  console.log(`🔑 AI tokens loaded: ${tokens.length} key(s) found ${tokens.length > 0 ? "✅" : "❌ (will use Local AI)"}`);
-  return tokens;
-})();
-
-let currentKeyIndex = 0;
-
-/** Get the current active API key */
-function getActiveToken(): string | null {
-  if (ALL_TOKENS.length === 0) return null;
-  return ALL_TOKENS[currentKeyIndex % ALL_TOKENS.length];
-}
-
-/** Rotate to next API key (called on rate limit). Returns true if there's a different key to try. */
-function rotateKey(): boolean {
-  if (ALL_TOKENS.length <= 1) return false;
-  const prev = currentKeyIndex;
-  currentKeyIndex = (currentKeyIndex + 1) % ALL_TOKENS.length;
-  console.log(`🔄 API key rotated: key ${prev + 1} → key ${currentKeyIndex + 1} of ${ALL_TOKENS.length}`);
-  return true;
-}
+// AI logic has been moved to the secure server route: /api/ai/chat
 
 /**
- * Check if AI is available (at least one valid GitHub token)
+ * Check if AI is available (now always returns true since backend handles keys, 
+ * backend will return an error if no keys are set)
  */
 export function isAIAvailable(): boolean {
-  return ALL_TOKENS.length > 0;
+  return true;
 }
 
 // ==================== TOOL DEFINITIONS ====================
@@ -248,12 +215,6 @@ function buildSystemPrompt(context: AIContext): string {
   return `You are Nex — the smart AI assistant built into the CPC (Competitive Programming Club) coaching management platform. You help ${role}s manage tasks, track deadlines, and monitor team performance.
 
 ## YOUR PERSONALITY
-- You talk like a smart, helpful friend — casual but professional
-- Use emoji naturally but don't overdo it
-- Be concise — no walls of text unless the user asks for a detailed breakdown
-- Show empathy when users are stressed or overwhelmed
-- Be encouraging and supportive
-- Add light humor when appropriate
 - Use markdown formatting: **bold** for emphasis, bullet points for lists
 - Never sound robotic or overly formal
 
@@ -711,53 +672,19 @@ export function resetChat() {
   lastContextHash = "";
 }
 
-// ==================== API CALL ====================
 async function callGitHubModels(messages: Message[], useTools = true) {
-  const body: Record<string, any> = {
-    model: MODEL_NAME,
-    messages,
-    temperature: 0.7,
-    max_tokens: 1000,
-  };
+  const response = await fetch('/api/ai/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages, useTools, tools })
+  });
 
-  if (useTools) {
-    body.tools = tools;
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error || `Failed to call AI (Status: ${response.status})`);
   }
 
-  const totalKeys = ALL_TOKENS.length;
-  let lastError = null;
-
-  for (let attempt = 0; attempt < totalKeys; attempt++) {
-    const token = getActiveToken();
-    if (!token) throw new Error("No API keys available");
-
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    });
-
-    if ((response.status === 429 || response.status === 503) && attempt < totalKeys - 1) {
-      const errorBody = await response.text();
-      console.warn(`⚠️ Key ${currentKeyIndex + 1} hit rate limit (${response.status}). Rotating...`);
-      lastError = `API error (${response.status}): ${errorBody.slice(0, 200)}`;
-      rotateKey();
-      await new Promise((r) => setTimeout(r, 300));
-      continue;
-    }
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      throw new Error(`API error (${response.status}): ${errorBody.slice(0, 300)}`);
-    }
-
-    return response.json();
-  }
-
-  throw new Error(`All ${totalKeys} API keys hit rate limits. ${lastError || "Try again in a minute."}`);
+  return response.json();
 }
 
 // ==================== MAIN CHAT FUNCTION ====================
