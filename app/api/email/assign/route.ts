@@ -16,8 +16,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Email service not configured" }, { status: 500 });
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+    const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Fetch emails of assigned coaches
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       const adminName = assignedBy || "Admin";
       
       return {
-        from: "CPC Training <onboarding@resend.dev>", // Replace with verified domain when ready
+        from: "CPC Training <notifications@cpclub.dev>",
         to: coach.email,
         subject: `New Task Assigned: ${taskTitle}`,
         html: `
