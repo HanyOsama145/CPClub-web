@@ -29,10 +29,10 @@ export default function ContactForm() {
           We typically respond within 48 hours. For urgent matters, email us
           directly at{" "}
           <a
-            href="mailto:cpc@aast.edu"
+            href="mailto:cpclub@aast.edu"
             className="underline underline-offset-2 hover:text-onyx transition-colors"
           >
-            cpc@aast.edu
+            cpclub@aast.edu
           </a>
         </p>
         <button

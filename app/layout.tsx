@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
 
 const rubik = localFont({
   src: [
@@ -47,9 +45,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${rubik.variable} ${dmMono.variable}`}>
       <body className="font-sans bg-smoke text-onyx min-h-dvh flex flex-col">
-        <Nav />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        {children}
       </body>
     </html>
   );

@@ -17,7 +17,17 @@
       "Bash(python3 -c \"from PIL import Image; img=Image.open\\('public/logo_CPC.png'\\); print\\(img.size\\)\")",
       "Bash(npm ls *)",
       "Bash(node -e ' *)",
-      "Bash(npm uninstall *)"
+      "Bash(npm uninstall *)",
+      "Bash(move page.tsx \"\\(site\\)\\\\page.tsx\")",
+      "Bash(move contact *)",
+      "Bash(move events *)",
+      "Bash(move join *)",
+      "Bash(move levels *)",
+      "Bash(curl -s http://localhost:3000/dashboard)",
+      "Bash(ls \"C:\\\\Users\\\\hanyo\\\\Desktop\\\\coach-website-temp\\\\src\" 2>/dev/null || echo \"not found\")",
+      "Bash(rd /s /q .next)",
+      "Bash(dir /b /ad \"C:\\\\Users\\\\hanyo\\\\Desktop\")",
+      "Bash(findstr /i \"coach old cpclub\")"
     ]
   }
 }

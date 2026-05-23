@@ -103,8 +103,18 @@ export default function Nav() {
           })}
         </nav>
 
-        {/* empty right cell for balance */}
-        <div />
+        {/* Dashboard / Sign In link */}
+        <div className="justify-self-end">
+          <Link
+            href="/signin"
+            className="flex items-center gap-2 px-4 py-2 text-[14px] font-semibold tracking-tight text-smoke/80 hover:text-smoke bg-smoke/[0.08] hover:bg-smoke/[0.14] rounded-lg transition-all"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            Sign In
+          </Link>
+        </div>
       </div>
 
       {/* Mobile menu */}
@@ -143,6 +153,22 @@ export default function Nav() {
                   </motion.div>
                 );
               })}
+              <motion.div
+                initial={{ opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: links.length * 0.05, duration: 0.25 }}
+              >
+                <Link
+                  href="/signin"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 px-3 py-3 mt-2 text-[16px] font-semibold tracking-tight text-smoke bg-smoke/10 rounded-[4px] border border-smoke/10 transition-colors hover:bg-smoke/[0.14]"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  Sign In
+                </Link>
+              </motion.div>
             </div>
           </motion.nav>
         )}

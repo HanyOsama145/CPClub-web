@@ -1,0 +1,700 @@
+import { supabase } from "./supabase";
+import { RealtimeChannel } from "@supabase/supabase-js";
+
+// ==================== TYPES ====================
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: "admin" | "coach" | "member";
+  phone?: string;
+  bio?: string;
+  photo_url?: string;
+  is_also_coach?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  // Aliases for backward compatibility with old UI
+  photoURL?: string;
+  uid?: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  type: string;
+  deadline?: string;
+  assigned_to: string[];
+  level?: string;
+  status: string;
+  comment?: string;
+  notes?: string;
+  session_type?: string[];
+  extra_type?: string;
+  sheet_number?: string;
+  upsolving_recorded?: boolean;
+  excuses: Array<{
+    coachId: string;
+    reason: string;
+    status: string;
+    requestedAt: string;
+  }>;
+  created_by?: string;
+  completed_at?: string;
+  created_at?: string;
+  updated_at?: string;
+  // Aliases
+  assignedTo?: string[];
+  sessionType?: string[];
+  upsolvingRecorded?: boolean;
+  sheetNumber?: string;
+  createdAt?: string;
+  completedAt?: string;
+}
+
+export interface Notification {
+  id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  message: string;
+  data: Record<string, unknown>;
+  read: boolean;
+  read_at?: string;
+  created_at?: string;
+}
+
+// Helper to map snake_case DB rows to include camelCase aliases
+function mapTask(row: Record<string, unknown>): Task {
+  return {
+    ...row,
+    assignedTo: row.assigned_to,
+    sessionType: row.session_type,
+    upsolvingRecorded: row.upsolving_recorded,
+    sheetNumber: row.sheet_number,
+    createdAt: row.created_at,
+    completedAt: row.completed_at,
+  } as Task;
+}
+
+function mapUser(row: Record<string, unknown>): User {
+  return {
+    ...row,
+    photoURL: row.photo_url,
+    uid: row.id,
+  } as User;
+}
+
+// ==================== TASKS ====================
+
+export const getAllTasks = async (): Promise<Task[]> => {
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching tasks:", error);
+    return [];
+  }
+  return (data || []).map(mapTask);
+};
+
+export const getCoachTasks = async (userId: string): Promise<Task[]> => {
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("*")
+    .contains("assigned_to", [userId])
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching coach tasks:", error);
+    return [];
+  }
+  return (data || []).map(mapTask);
+};
+
+export const addTask = async (taskData: {
+  title: string;
+  type: string;
+  deadline?: string;
+  assignedTo?: string[];
+  level?: string;
+  sessionType?: string[];
+  extraType?: string;
+  notes?: string;
+  sheetNumber?: string;
+  assignedBy?: string;
+}): Promise<string> => {
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert({
+      title: taskData.title,
+      type: taskData.type,
+      deadline: taskData.deadline || null,
+      assigned_to: taskData.assignedTo || [],
+      level: taskData.level || "",
+      status: "pending",
+      session_type: taskData.sessionType || [],
+      extra_type: taskData.extraType || "",
+      notes: taskData.notes || "",
+      sheet_number: taskData.sheetNumber || "",
+      excuses: [],
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    console.error("Error adding task:", error);
+    throw error;
+  }
+
+  const taskId = data.id;
+
+  // Send notifications to assigned coaches
+  if (taskData.assignedTo && taskData.assignedTo.length > 0) {
+    await notifyTaskAssignment(
+      taskId,
+      taskData.title,
+      taskData.assignedTo,
+      taskData.assignedBy || "Admin",
+      taskData.type,
+      taskData.deadline
+    );
+  }
+
+  return taskId;
+};
+
+export const updateTaskStatus = async (
+  taskId: string,
+  status: string
+): Promise<void> => {
+  const updates: Record<string, unknown> = {
+    status,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (status === "Approved") {
+    updates.completed_at = new Date().toISOString();
+  }
+
+  const { error } = await supabase
+    .from("tasks")
+    .update(updates)
+    .eq("id", taskId);
+
+  if (error) {
+    console.error("Error updating task status:", error);
+    throw error;
+  }
+};
+
+export const updateTask = async (
+  taskId: string,
+  updates: Record<string, unknown>
+): Promise<void> => {
+  // Map camelCase to snake_case
+  const dbUpdates: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+
+  if ("status" in updates) dbUpdates.status = updates.status;
+  if ("comment" in updates) dbUpdates.comment = updates.comment;
+  if ("completedAt" in updates) dbUpdates.completed_at = updates.completedAt;
+  if ("completed_at" in updates) dbUpdates.completed_at = updates.completed_at;
+  if ("upsolvingRecorded" in updates) dbUpdates.upsolving_recorded = updates.upsolvingRecorded;
+  if ("upsolving_recorded" in updates) dbUpdates.upsolving_recorded = updates.upsolving_recorded;
+  if ("excuses" in updates) dbUpdates.excuses = updates.excuses;
+  if ("title" in updates) dbUpdates.title = updates.title;
+  if ("type" in updates) dbUpdates.type = updates.type;
+  if ("deadline" in updates) dbUpdates.deadline = updates.deadline;
+  if ("assigned_to" in updates) dbUpdates.assigned_to = updates.assigned_to;
+  if ("assignedTo" in updates) dbUpdates.assigned_to = updates.assignedTo;
+  if ("level" in updates) dbUpdates.level = updates.level;
+  if ("notes" in updates) dbUpdates.notes = updates.notes;
+  if ("session_type" in updates) dbUpdates.session_type = updates.session_type;
+  if ("sessionType" in updates) dbUpdates.session_type = updates.sessionType;
+
+  const { error } = await supabase
+    .from("tasks")
+    .update(dbUpdates)
+    .eq("id", taskId);
+
+  if (error) {
+    console.error("Error updating task:", error);
+    throw error;
+  }
+};
+
+export const deleteTask = async (taskId: string): Promise<void> => {
+  const { error } = await supabase.from("tasks").delete().eq("id", taskId);
+  if (error) {
+    console.error("Error deleting task:", error);
+    throw error;
+  }
+};
+
+export const deleteTasks = async (taskIds: string[]): Promise<void> => {
+  const { error } = await supabase.from("tasks").delete().in("id", taskIds);
+  if (error) {
+    console.error("Error deleting tasks:", error);
+    throw error;
+  }
+};
+
+// ==================== USERS/COACHES ====================
+
+export const getCoaches = async (): Promise<User[]> => {
+  const { data, error } = await supabase.from("users").select("*");
+
+  if (error) {
+    console.error("Error fetching coaches:", error);
+    return [];
+  }
+  return (data || []).map(mapUser);
+};
+
+export const getAllCoaches = getCoaches;
+
+export const getUserById = async (userId: string): Promise<User> => {
+  const { data, error } = await supabase
+    .from("users")
+    .select("*")
+    .eq("id", userId)
+    .single();
+
+  if (error) {
+    console.error("Error fetching user:", error);
+    throw error;
+  }
+  return mapUser(data);
+};
+
+export const updateUserProfile = async (
+  userId: string,
+  data: Record<string, unknown>
+): Promise<void> => {
+  const dbData: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+
+  if ("name" in data) dbData.name = data.name;
+  if ("phone" in data) dbData.phone = data.phone;
+  if ("bio" in data) dbData.bio = data.bio;
+  if ("photo_url" in data) dbData.photo_url = data.photo_url;
+  if ("photoURL" in data) dbData.photo_url = data.photoURL;
+
+  const { error } = await supabase
+    .from("users")
+    .update(dbData)
+    .eq("id", userId);
+
+  if (error) {
+    console.error("Error updating user profile:", error);
+    throw error;
+  }
+};
+
+// ==================== DASHBOARD STATS ====================
+
+export const getDashboardStats = (tasks: Task[]) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const stats = {
+    totalTasks: tasks.length,
+    overdue: 0,
+    dueSoon: 0,
+    inProgress: 0,
+    completed: 0,
+    assigned: 0,
+    submitted: 0,
+    approved: 0,
+    completionRate: 0,
+  };
+
+  tasks.forEach((task) => {
+    const deadline = new Date(task.deadline || "");
+    deadline.setHours(23, 59, 59, 999);
+    const diffMs = deadline.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+    const normalizedStatus = task.status || "pending";
+    const isCompleted =
+      normalizedStatus === "Approved" ||
+      normalizedStatus === "Complete" ||
+      normalizedStatus === "approved" ||
+      normalizedStatus === "complete";
+
+    if (diffMs < 0 && !isCompleted) stats.overdue++;
+    if (diffDays >= 0 && diffDays <= 7 && !isCompleted) stats.dueSoon++;
+
+    switch (normalizedStatus) {
+      case "Assigned":
+      case "assigned":
+        stats.assigned++;
+        break;
+      case "In Progress":
+      case "in progress":
+      case "pending":
+        stats.inProgress++;
+        break;
+      case "Submitted":
+      case "submitted":
+        stats.submitted++;
+        break;
+      case "Approved":
+      case "approved":
+      case "Complete":
+      case "complete":
+        stats.completed++;
+        stats.approved++;
+        break;
+    }
+  });
+
+  stats.completionRate =
+    stats.totalTasks > 0
+      ? Math.round((stats.completed / stats.totalTasks) * 100)
+      : 0;
+
+  return stats;
+};
+
+export const getCoachPerformance = (coaches: User[], tasks: Task[]) => {
+  return coaches.map((coach) => {
+    const coachTasks = tasks.filter(
+      (task) =>
+        task.assigned_to?.includes(coach.id) ||
+        task.assignedTo?.includes(coach.id)
+    );
+
+    const isCompleted = (status: string) => {
+      const s = (status || "").toLowerCase();
+      return s === "approved" || s === "complete";
+    };
+
+    const completed = coachTasks.filter((t) => isCompleted(t.status)).length;
+    const pending = coachTasks.filter((t) => !isCompleted(t.status)).length;
+
+    const completedTasks = coachTasks.filter((t) => isCompleted(t.status));
+    const completedWithDeadline = completedTasks.filter((t) => t.deadline);
+    const onTimeCount = completedWithDeadline.filter((t) => {
+      const deadline = new Date(t.deadline!);
+      deadline.setHours(23, 59, 59, 999);
+      if (t.completed_at || t.completedAt) {
+        const completedDate = new Date((t.completed_at || t.completedAt)!);
+        return completedDate <= deadline;
+      }
+      return true;
+    }).length;
+
+    const onTime =
+      completedWithDeadline.length > 0
+        ? Math.round((onTimeCount / completedWithDeadline.length) * 100)
+        : -1;
+
+    return {
+      id: coach.id,
+      name: coach.name || coach.email,
+      photoURL: coach.photo_url || coach.photoURL || "",
+      completed,
+      pending,
+      onTime,
+    };
+  });
+};
+
+// ==================== REAL-TIME LISTENERS ====================
+
+export const subscribeToAllTasks = (
+  callback: (tasks: Task[]) => void
+): (() => void) => {
+  // Initial fetch
+  getAllTasks().then(callback);
+
+  // Real-time subscription
+  const channel: RealtimeChannel = supabase
+    .channel("all-tasks")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "tasks" },
+      () => {
+        getAllTasks().then(callback);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};
+
+export const subscribeToCoachTasks = (
+  userId: string,
+  callback: (tasks: Task[]) => void
+): (() => void) => {
+  // Initial fetch
+  getCoachTasks(userId).then(callback);
+
+  // Real-time subscription
+  const channel: RealtimeChannel = supabase
+    .channel(`coach-tasks-${userId}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "tasks" },
+      () => {
+        getCoachTasks(userId).then(callback);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};
+
+export const subscribeToAllCoaches = (
+  callback: (coaches: User[]) => void
+): (() => void) => {
+  // Initial fetch
+  getCoaches().then(callback);
+
+  // Real-time subscription
+  const channel: RealtimeChannel = supabase
+    .channel("all-coaches")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "users" },
+      () => {
+        getCoaches().then(callback);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};
+
+// ==================== NOTIFICATIONS ====================
+
+export const createNotification = async (notificationData: {
+  userId: string;
+  type?: string;
+  title: string;
+  message: string;
+  data?: Record<string, unknown>;
+}): Promise<string> => {
+  const { data, error } = await supabase
+    .from("notifications")
+    .insert({
+      user_id: notificationData.userId,
+      type: notificationData.type || "general",
+      title: notificationData.title,
+      message: notificationData.message,
+      data: notificationData.data || {},
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    console.error("Error creating notification:", error);
+    throw error;
+  }
+  return data.id;
+};
+
+export const createBulkNotifications = async (
+  userIds: string[],
+  notificationData: {
+    type?: string;
+    title: string;
+    message: string;
+    data?: Record<string, unknown>;
+  }
+): Promise<void> => {
+  const notifications = userIds.map((userId) => ({
+    user_id: userId,
+    type: notificationData.type || "general",
+    title: notificationData.title,
+    message: notificationData.message,
+    data: notificationData.data || {},
+  }));
+
+  const { error } = await supabase.from("notifications").insert(notifications);
+
+  if (error) {
+    console.error("Error creating bulk notifications:", error);
+    throw error;
+  }
+};
+
+export const subscribeToNotifications = (
+  userId: string,
+  callback: (notifications: Notification[]) => void
+): (() => void) => {
+  // Initial fetch
+  const fetchNotifications = async () => {
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Error fetching notifications:", error);
+      callback([]);
+      return;
+    }
+    callback(data || []);
+  };
+
+  fetchNotifications();
+
+  // Real-time subscription
+  const channel: RealtimeChannel = supabase
+    .channel(`notifications-${userId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "notifications",
+        filter: `user_id=eq.${userId}`,
+      },
+      () => {
+        fetchNotifications();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};
+
+export const markNotificationAsRead = async (
+  notificationId: string
+): Promise<void> => {
+  const { error } = await supabase
+    .from("notifications")
+    .update({ read: true, read_at: new Date().toISOString() })
+    .eq("id", notificationId);
+
+  if (error) {
+    console.error("Error marking notification as read:", error);
+    throw error;
+  }
+};
+
+export const markAllNotificationsAsRead = async (
+  userId: string
+): Promise<void> => {
+  const { error } = await supabase
+    .from("notifications")
+    .update({ read: true, read_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("read", false);
+
+  if (error) {
+    console.error("Error marking all notifications as read:", error);
+    throw error;
+  }
+};
+
+export const getUnreadCount = (notifications: Notification[]): number => {
+  return notifications.filter((n) => !n.read).length;
+};
+
+export const deleteNotification = async (
+  notificationId: string
+): Promise<void> => {
+  const { error } = await supabase
+    .from("notifications")
+    .delete()
+    .eq("id", notificationId);
+
+  if (error) {
+    console.error("Error deleting notification:", error);
+    throw error;
+  }
+};
+
+export const notifyTaskAssignment = async (
+  taskId: string,
+  taskTitle: string,
+  assignedCoachIds: string[],
+  assignedBy: string = "Admin",
+  taskType?: string,
+  deadline?: string | null
+): Promise<void> => {
+  try {
+    // 1. Create in-app notifications
+    await createBulkNotifications(assignedCoachIds, {
+      type: "task_assigned",
+      title: "New Task Assigned",
+      message: `You have been assigned a new task: "${taskTitle}" by ${assignedBy}`,
+      data: { taskId, taskTitle, assignedBy },
+    });
+
+    // 2. Trigger email notifications
+    if (typeof window !== "undefined") {
+      fetch("/api/email/assign", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          taskId,
+          taskTitle,
+          taskType,
+          deadline,
+          assignedCoachIds,
+          assignedBy,
+        }),
+      }).catch((err) => console.error("Failed to trigger email notification:", err));
+    }
+  } catch (error) {
+    console.error("Error notifying task assignment:", error);
+  }
+};
+
+const BUCKET = "profile-pictures";
+
+export const uploadProfilePicture = async (
+  userId: string,
+  file: File
+): Promise<string> => {
+  const fileExt = file.name.split(".").pop();
+  const filePath = `${userId}/avatar.${fileExt}`;
+
+  // Upload (upsert to overwrite existing)
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(filePath, file, { upsert: true });
+
+  if (error) throw error;
+
+  // Get public URL
+  const { data } = supabase.storage
+    .from(BUCKET)
+    .getPublicUrl(filePath);
+
+  // Add cache buster to force refresh
+  return `${data.publicUrl}?t=${Date.now()}`;
+};
+
+export const deleteProfilePicture = async (userId: string): Promise<void> => {
+  // List files in user's folder
+  const { data: files } = await supabase.storage
+    .from(BUCKET)
+    .list(userId);
+
+  if (files && files.length > 0) {
+    const filePaths = files.map((f) => `${userId}/${f.name}`);
+    await supabase.storage.from(BUCKET).remove(filePaths);
+  }
+};
+

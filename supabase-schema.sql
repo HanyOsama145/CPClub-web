@@ -1,0 +1,139 @@
+-- ==========================================
+-- CPClub Supabase Database Schema
+-- Run this in Supabase SQL Editor
+-- ==========================================
+
+-- 1. USERS TABLE (coaches & admins)
+create table public.users (
+  id uuid references auth.users(id) on delete cascade primary key,
+  email text not null,
+  name text not null default 'User',
+  role text not null default 'coach' check (role in ('admin', 'coach', 'member')),
+  phone text,
+  bio text,
+  photo_url text,
+  is_also_coach boolean default false,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Enable RLS
+alter table public.users enable row level security;
+
+-- Users can read all users (needed for admin to see coaches)
+create policy "Users can read all users" on public.users
+  for select using (auth.uid() is not null);
+
+-- Users can update their own profile
+create policy "Users can update own profile" on public.users
+  for update using (auth.uid() = id);
+
+-- Users can insert their own profile (on signup)
+create policy "Users can insert own profile" on public.users
+  for insert with check (auth.uid() = id);
+
+-- 2. TASKS TABLE
+create table public.tasks (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  type text not null default 'PowerPoint',
+  deadline date,
+  assigned_to uuid[] default '{}',
+  level text,
+  status text not null default 'pending',
+  comment text,
+  notes text,
+  session_type text[] default '{}',
+  extra_type text,
+  sheet_number text,
+  upsolving_recorded boolean default false,
+  excuses jsonb default '[]',
+  created_by uuid references public.users(id),
+  completed_at timestamptz,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Enable RLS
+alter table public.tasks enable row level security;
+
+-- All authenticated users can read all tasks
+create policy "Authenticated users can read tasks" on public.tasks
+  for select using (auth.uid() is not null);
+
+-- Admins can insert tasks
+create policy "Admins can insert tasks" on public.tasks
+  for insert with check (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+  );
+
+-- Admins can update any task, coaches can update tasks assigned to them
+create policy "Users can update tasks" on public.tasks
+  for update using (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+    or auth.uid() = any(assigned_to)
+  );
+
+-- Admins can delete tasks
+create policy "Admins can delete tasks" on public.tasks
+  for delete using (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+  );
+
+-- 3. NOTIFICATIONS TABLE
+create table public.notifications (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.users(id) on delete cascade not null,
+  type text not null default 'general',
+  title text not null,
+  message text not null,
+  data jsonb default '{}',
+  read boolean default false,
+  read_at timestamptz,
+  created_at timestamptz default now()
+);
+
+-- Enable RLS
+alter table public.notifications enable row level security;
+
+-- Users can read their own notifications
+create policy "Users can read own notifications" on public.notifications
+  for select using (auth.uid() = user_id);
+
+-- Admins can insert notifications for anyone
+create policy "Admins can insert notifications" on public.notifications
+  for insert with check (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+  );
+
+-- Users can update their own notifications (mark as read)
+create policy "Users can update own notifications" on public.notifications
+  for update using (auth.uid() = user_id);
+
+-- Users can delete their own notifications
+create policy "Users can delete own notifications" on public.notifications
+  for delete using (auth.uid() = user_id);
+
+-- 4. ENABLE REALTIME
+alter publication supabase_realtime add table public.tasks;
+alter publication supabase_realtime add table public.notifications;
+alter publication supabase_realtime add table public.users;
+
+-- 5. AUTO-CREATE USER PROFILE ON SIGNUP
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.users (id, email, name, role)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data->>'name', 'User'),
+    coalesce(new.raw_user_meta_data->>'role', 'coach')
+  );
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
