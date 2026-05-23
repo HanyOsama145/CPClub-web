@@ -169,13 +169,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const initSession = async () => {
       try {
-        // Race getSession against a 1-second timeout in case local storage is corrupted/hanging
-        const sessionPromise = supabase.auth.getSession();
-        const timeoutPromise = new Promise<{ data: { session: null }, error: Error }>((_, reject) => 
-          setTimeout(() => reject(new Error("getSession timeout")), 1500)
-        );
-        
-        const { data: { session } } = await Promise.race([sessionPromise, timeoutPromise]);
+        // getSession with SSR auth reads cookies and may perform a network request to validate
+        const { data: { session } } = await supabase.auth.getSession();
         const currentUser = session?.user || null;
         
         if (mounted) setUser(currentUser);
