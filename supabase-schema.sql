@@ -177,3 +177,40 @@ create policy "Admins can update config" on public.site_config
   for update using (
     exists (select 1 from public.users where id = auth.uid() and role = 'admin')
   );
+
+-- 7. REGISTRATIONS TABLE
+create table public.registrations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null,
+  phone text not null,
+  college text not null,
+  year text not null,
+  level text not null,
+  season text not null,
+  status text default 'pending',
+  created_at timestamptz default now()
+);
+
+-- Enable RLS
+alter table public.registrations enable row level security;
+
+-- Security Policy: Anyone can insert (public form)
+create policy "Anyone can submit registration" on public.registrations
+  for insert with check (true);
+
+-- Security Policy: Only admins can read registrations
+create policy "Admins can view registrations" on public.registrations
+  for select using (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+  );
+
+-- Security Policy: Only admins can update/delete
+create policy "Admins can update registrations" on public.registrations
+  for update using (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+  );
+create policy "Admins can delete registrations" on public.registrations
+  for delete using (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+  );

@@ -13,6 +13,7 @@ import NotificationBell from "@/components/dashboard/NotificationBell";
 import ProfilePage from "@/components/dashboard/ProfilePage";
 import ChatWidget from "@/components/dashboard/ChatWidget";
 import AdminEvents from "@/components/dashboard/AdminEvents";
+import AdminSettingsView from "@/components/dashboard/AdminSettingsView";
 
 function AdminLayout() {
   const [activePage, setActivePage] = useState("dashboard");
@@ -22,6 +23,8 @@ function AdminLayout() {
     switch (activePage) {
       case "dashboard":
         return <AdminDashboard setActivePage={setActivePage} />;
+      case "settings":
+        return <AdminSettingsView />;
       case "tasks":
         return <AdminTasks />;
       case "events":

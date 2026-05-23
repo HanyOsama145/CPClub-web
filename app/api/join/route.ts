@@ -46,26 +46,35 @@ export async function POST(req: NextRequest) {
 
     const SHEET_SECRET = process.env.GOOGLE_SHEET_SECRET;
 
+    const data = {
+      name: name.slice(0, 200),
+      email: email.slice(0, 200),
+      phone: phone.slice(0, 30),
+      college: college.slice(0, 200),
+      year: year.slice(0, 50),
+      registration: registration.slice(0, 50),
+      level: level.slice(0, 20),
+    };
+
     // Send to Google Apps Script webhook with season info
-    const res = await fetch(SHEET_URL, {
+    const sheetResponse = await fetch(SHEET_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         secret: SHEET_SECRET,
         season: config.season,
         timestamp: new Date().toISOString(),
-        name: name.slice(0, 200),
-        email: email.slice(0, 200),
-        phone: phone.slice(0, 30),
-        college: college.slice(0, 200),
-        year: year.slice(0, 50),
-        registration: registration.slice(0, 50),
-        level: level.slice(0, 20),
+        ...data,
       }),
     });
 
-    if (!res.ok) {
-      throw new Error(`Google Sheet responded with ${res.status}`);
+    // VULNERABILITY FIX: Ensure error response doesn't leak sensitive sheet structure info
+    if (!sheetResponse.ok) {
+      console.error("Google Sheets Webhook Failed", await sheetResponse.text());
+      return NextResponse.json(
+        { error: "Failed to process registration. Please try again later." },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ success: true });

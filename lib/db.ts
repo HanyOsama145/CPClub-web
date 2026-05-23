@@ -70,6 +70,34 @@ export interface SiteConfig {
   season: string;
 }
 
+export interface Registration {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  college: string;
+  year: string;
+  level: string;
+  season: string;
+  status: string;
+  created_at: string;
+}
+
+// ==================== REGISTRATIONS ====================
+
+export const getRegistrations = async (): Promise<Registration[]> => {
+  const { data, error } = await supabase
+    .from("registrations")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching registrations:", error);
+    return [];
+  }
+  return data as Registration[];
+};
+
 // Helper to map snake_case DB rows to include camelCase aliases
 function mapTask(row: Record<string, unknown>): Task {
   return {

@@ -5,7 +5,7 @@ import { getSiteConfig, updateSiteConfig, SiteConfig } from "@/lib/db";
 import { useAuth } from "@/lib/AuthContext";
 
 export default function AdminSettings() {
-  const { user } = useAuth();
+  const { userProfile } = useAuth();
   const [config, setConfig] = useState<SiteConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -13,16 +13,16 @@ export default function AdminSettings() {
 
   useEffect(() => {
     async function fetchConfig() {
-      if (user?.role === "admin") {
+      if (userProfile?.is_super_admin) {
         const data = await getSiteConfig();
         if (data) setConfig(data);
       }
       setLoading(false);
     }
     fetchConfig();
-  }, [user]);
+  }, [userProfile]);
 
-  if (user?.role !== "admin") return null;
+  if (!userProfile?.is_super_admin) return null;
 
   const handleToggleRegistration = async () => {
     if (!config) return;
@@ -63,15 +63,15 @@ export default function AdminSettings() {
 
   if (loading) {
     return (
-      <div className="bg-white border border-onyx/10 rounded-[6px] p-6 mb-8">
-        <h2 className="text-[18px] font-black tracking-tight mb-4 flex items-center gap-2">
+      <div className="glass-card border border-dark-border/40 rounded-2xl p-6 mb-8 animate-fade-in">
+        <h2 className="text-xl font-bold tracking-tight mb-4 flex items-center gap-2 text-dark-text">
           ⚙️ Site Settings
         </h2>
         <div className="animate-pulse flex space-x-4">
           <div className="flex-1 space-y-4 py-1">
-            <div className="h-4 bg-smoke/40 rounded w-3/4"></div>
+            <div className="h-4 bg-dark-border/40 rounded w-3/4"></div>
             <div className="space-y-2">
-              <div className="h-4 bg-smoke/40 rounded"></div>
+              <div className="h-4 bg-dark-border/40 rounded"></div>
             </div>
           </div>
         </div>
@@ -80,65 +80,67 @@ export default function AdminSettings() {
   }
 
   return (
-    <div className="bg-white border border-onyx/10 rounded-[6px] p-6 mb-8">
-      <h2 className="text-[18px] font-black tracking-tight mb-6 flex items-center gap-2">
-        ⚙️ Site Settings <span className="text-xs font-mono bg-coral/10 text-coral px-2 py-1 rounded">SUPER ADMIN ONLY</span>
+    <div className="glass-card border border-dark-border/40 rounded-2xl p-6 mb-8 animate-fade-in">
+      <h2 className="text-xl font-bold tracking-tight mb-6 flex items-center gap-2 text-dark-text">
+        ⚙️ Site Settings <span className="text-xs font-mono bg-coral/10 text-coral px-2 py-1 rounded border border-coral/20">SUPER ADMIN ONLY</span>
       </h2>
 
       {message && (
-        <div className={`mb-6 p-4 rounded-[4px] text-sm font-medium ${message.type === 'success' ? 'bg-[#E8F5E9] text-[#2E7D32]' : 'bg-[#FFEBEE] text-[#C62828]'}`}>
+        <div className={`mb-6 p-4 rounded-xl text-sm font-medium border ${message.type === 'success' ? 'bg-[#E8F5E9]/10 text-[#4CAF50] border-[#4CAF50]/20' : 'bg-[#FFEBEE]/10 text-[#EF5350] border-[#EF5350]/20'}`}>
           {message.text}
         </div>
       )}
 
       {config ? (
         <div className="space-y-6 max-w-lg">
-          <div className="flex items-center justify-between p-4 border border-onyx/10 rounded-[4px] bg-smoke/20">
+          <div className="flex items-center justify-between p-5 border border-dark-border/40 rounded-xl bg-dark-elevated/30 hover:bg-dark-elevated/50 transition-colors">
             <div>
-              <div className="font-bold text-[14px]">Registration Status</div>
-              <div className="text-[13px] text-onyx/60 mt-1">
+              <div className="font-semibold text-sm text-dark-text">Registration Status</div>
+              <div className="text-xs text-dark-muted mt-1">
                 Open or close the main registration form on the public site.
               </div>
             </div>
             <button
               onClick={handleToggleRegistration}
               disabled={updating}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                config.registration_open ? 'bg-indigo' : 'bg-onyx/20'
-              } ${updating ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none ${
+                config.registration_open ? 'bg-primary' : 'bg-dark-border/60'
+              } ${updating ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
                   config.registration_open ? 'translate-x-6' : 'translate-x-1'
                 }`}
               />
             </button>
           </div>
 
-          <form onSubmit={handleUpdateSeason} className="p-4 border border-onyx/10 rounded-[4px] bg-smoke/20">
-            <div className="font-bold text-[14px] mb-1">Current Season</div>
-            <div className="text-[13px] text-onyx/60 mb-3">
+          <div className="p-5 border border-dark-border/40 rounded-xl bg-dark-elevated/30">
+            <div className="font-semibold text-sm text-dark-text mb-1">Current Season</div>
+            <div className="text-xs text-dark-muted mb-4">
               This label is sent to the Google Sheet when students register.
             </div>
-            <div className="flex gap-3">
+            
+            <form onSubmit={handleUpdateSeason} className="flex gap-3">
               <input 
-                name="season"
+                type="text" 
+                name="season" 
                 defaultValue={config.season}
                 required
-                className="flex-1 px-3 py-2 border border-onyx/20 rounded-[4px] text-[14px] focus:outline-none focus:border-indigo"
+                className="flex-1 bg-dark-bg/50 border border-dark-border focus:border-primary/50 text-dark-text text-sm rounded-xl px-4 py-2.5 outline-none transition-all placeholder-dark-muted/50"
               />
               <button 
-                type="submit" 
+                type="submit"
                 disabled={updating}
-                className="px-4 py-2 bg-onyx text-white rounded-[4px] text-[13px] font-bold hover:bg-indigo transition-colors disabled:opacity-50"
+                className="bg-primary hover:bg-primary/90 text-dark-bg font-semibold text-sm px-5 py-2.5 rounded-xl transition-all disabled:opacity-50"
               >
-                Update Season
+                {updating ? 'Saving...' : 'Update Season'}
               </button>
-            </div>
-          </form>
+            </form>
+          </div>
         </div>
       ) : (
-        <div className="text-[14px] text-onyx/60">
+        <div className="text-sm text-dark-muted p-4 bg-dark-elevated/20 rounded-xl border border-dark-border/30">
           Site config could not be loaded. Please ensure the site_config table exists in Supabase.
         </div>
       )}
