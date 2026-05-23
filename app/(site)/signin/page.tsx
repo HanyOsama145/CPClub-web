@@ -64,7 +64,7 @@ export default function SignInPage() {
         <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-azure/[0.08] rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4" />
 
         <div className="relative mx-auto max-w-[1240px] px-4 sm:px-6 pt-16 sm:pt-24 pb-14 sm:pb-20">
-          <div className="mono-label text-smoke/50 mb-6 sm:mb-8">§ SIGN IN</div>
+          <div className="mono-label text-smoke/50 mb-6 sm:mb-8">SIGN IN</div>
           <div className="grid grid-cols-12 gap-6 items-end">
             <div className="col-span-12 md:col-span-8">
               <h1 className="text-[clamp(40px,7vw,88px)] font-black leading-[0.88] tracking-tightest">

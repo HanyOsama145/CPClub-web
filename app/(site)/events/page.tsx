@@ -40,7 +40,7 @@ export default async function EventsPage() {
               <span className="text-smoke/40">Stay in the loop.</span>
             </h1>
             <p className="col-span-12 md:col-span-3 text-sm text-smoke/70 leading-relaxed md:border-l border-[rgba(242,240,239,0.14)] md:pl-5">
-              Contests, lectures, workshops, and announcements from CPClub.
+              Contests, Sessions, workshops, and announcements from CPClub.
               Never miss a round.
             </p>
           </div>
