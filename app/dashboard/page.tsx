@@ -89,8 +89,9 @@ export default function DashboardPage() {
 
   if (loading) return <LoadingScreen message="Loading your dashboard..." />;
   if (!user) return <LoadingScreen message="Redirecting..." />;
-  if (!role) return <LoadingScreen message="Loading your dashboard..." />;
-
+  
+  // If we finished loading, we have a user, but no role could be fetched from DB (e.g. missing record)
+  // We should NOT show a loading screen forever. We will let it fall through to the Access Error.
   if (role === "admin") {
     return (
       <>

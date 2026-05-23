@@ -169,16 +169,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const initSession = async () => {
       try {
-        // getSession with SSR auth reads cookies and may perform a network request to validate
         const { data: { session } } = await supabase.auth.getSession();
         const currentUser = session?.user || null;
         
         if (mounted) setUser(currentUser);
-        // Immediately unblock the UI so DashboardPage can show its LoadingScreen if needed
-        if (mounted) setLoading(false);
 
         if (currentUser) {
           await fetchUserData(currentUser.id);
+          if (mounted) setLoading(false);
         } else {
           if (mounted) {
             setRole(null);
@@ -186,11 +184,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setUserPhotoURL(null);
             setUserProfile({});
             setIsAlsoCoach(false);
+            setLoading(false);
           }
         }
       } catch (err) {
         console.warn("Session init fallback (timeout or error):", err);
-        // If it times out, we still unblock the UI. onAuthStateChange will eventually catch up if they are logged in.
         if (mounted) setLoading(false);
       }
     };

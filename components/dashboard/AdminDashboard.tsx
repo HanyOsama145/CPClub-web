@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { subscribeToAllTasks, subscribeToAllCoaches, getDashboardStats, getCoachPerformance } from "@/lib/db";
+import { subscribeToAllTasks, subscribeToAllCoaches, getDashboardStats, getCoachPerformance, getAllTasks, getCoaches } from "@/lib/db";
 import { useAuth } from "@/lib/AuthContext";
 import type { Task, User } from "@/lib/db";
 import AnimatedCounter from "./AnimatedCounter";
@@ -35,11 +35,40 @@ export default function AdminDashboard({ setActivePage }: AdminDashboardProps) {
   const [selectedCoach, setSelectedCoach] = useState<CoachProfile | null>(null);
 
   useEffect(() => {
-    let tasksLoaded = false;
-    let coachesLoaded = false;
-    const unsubTasks = subscribeToAllTasks((data) => { setTasks(data || []); tasksLoaded = true; if (coachesLoaded) setLoading(false); });
-    const unsubCoaches = subscribeToAllCoaches((data) => { setCoaches(data || []); coachesLoaded = true; if (tasksLoaded) setLoading(false); });
-    return () => { unsubTasks(); unsubCoaches(); };
+    let mounted = true;
+    
+    async function loadInitialData() {
+      try {
+        const [tasksData, coachesData] = await Promise.all([
+          getAllTasks(),
+          getCoaches()
+        ]);
+        
+        if (mounted) {
+          setTasks(tasksData || []);
+          setCoaches(coachesData || []);
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error("Dashboard initial load error:", err);
+        if (mounted) setLoading(false);
+      }
+    }
+
+    loadInitialData();
+
+    const unsubTasks = subscribeToAllTasks((data) => {
+      if (mounted) setTasks(data || []);
+    });
+    const unsubCoaches = subscribeToAllCoaches((data) => {
+      if (mounted) setCoaches(data || []);
+    });
+
+    return () => {
+      mounted = false;
+      unsubTasks();
+      unsubCoaches();
+    };
   }, []);
 
   useEffect(() => {
