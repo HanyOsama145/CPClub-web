@@ -64,6 +64,12 @@ export interface Notification {
   created_at?: string;
 }
 
+export interface SiteConfig {
+  id: number;
+  registration_open: boolean;
+  season: string;
+}
+
 // Helper to map snake_case DB rows to include camelCase aliases
 function mapTask(row: Record<string, unknown>): Task {
   return {
@@ -84,6 +90,39 @@ function mapUser(row: Record<string, unknown>): User {
     uid: row.id,
   } as User;
 }
+
+// ==================== SITE CONFIGURATION ====================
+
+export const getSiteConfig = async (): Promise<SiteConfig | null> => {
+  const { data, error } = await supabase
+    .from("site_config")
+    .select("*")
+    .eq("id", 1)
+    .single();
+
+  if (error) {
+    console.error("Error fetching site config:", error);
+    return null;
+  }
+  return data as SiteConfig;
+};
+
+export const updateSiteConfig = async (
+  updates: Partial<SiteConfig>
+): Promise<SiteConfig | null> => {
+  const { data, error } = await supabase
+    .from("site_config")
+    .update(updates)
+    .eq("id", 1)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error updating site config:", error);
+    throw error;
+  }
+  return data as SiteConfig;
+};
 
 // ==================== TASKS ====================
 

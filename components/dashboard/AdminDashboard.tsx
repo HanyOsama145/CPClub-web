@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { subscribeToAllTasks, subscribeToAllCoaches, getDashboardStats, getCoachPerformance } from "@/lib/db";
+import { useAuth } from "@/lib/AuthContext";
 import type { Task, User } from "@/lib/db";
 import AnimatedCounter from "./AnimatedCounter";
 import { DashboardSkeleton } from "./Skeleton";
 import ActivityFeed from "./ActivityFeed";
+import AdminSettings from "./AdminSettings";
 
 interface CoachProfile {
   name: string;
@@ -98,6 +100,7 @@ export default function AdminDashboard({ setActivePage }: AdminDashboardProps) {
   return (
     <div className="flex-1 mesh-gradient p-4 sm:p-6 lg:p-8 overflow-y-auto dashboard-area">
       <div className="max-w-7xl mx-auto">
+        <AdminSettings />
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 mb-6 sm:mb-8 animate-fade-in">
           <div>

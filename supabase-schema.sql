@@ -154,3 +154,26 @@ $$ language plpgsql security definer;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- 6. SITE CONFIGURATION TABLE
+create table public.site_config (
+  id integer primary key default 1 check (id = 1), -- Ensure only one row exists
+  registration_open boolean default false,
+  season text default '2024'
+);
+
+-- Insert default row
+insert into public.site_config (id, registration_open, season) values (1, false, '2024') on conflict do nothing;
+
+-- Enable RLS
+alter table public.site_config enable row level security;
+
+-- Security Policy: Anyone can read the config
+create policy "Anyone can read config" on public.site_config
+  for select using (true);
+
+-- Security Policy: Only admins can update the config
+create policy "Admins can update config" on public.site_config
+  for update using (
+    exists (select 1 from public.users where id = auth.uid() and role = 'admin')
+  );

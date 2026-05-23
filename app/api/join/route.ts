@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import config from "@/data/config.json";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
 
 export async function POST(req: NextRequest) {
   try {
     // Check if registration is open
-    if (!config.registrationOpen) {
+    const { data: config } = await supabase.from("site_config").select("*").eq("id", 1).single();
+    
+    if (!config?.registration_open) {
       return NextResponse.json({ error: "Registration is currently closed" }, { status: 403 });
     }
 

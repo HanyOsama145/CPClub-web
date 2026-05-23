@@ -100,7 +100,6 @@ export default function DashboardPage() {
     return (
       <>
         <CoachDashboard />
-        <ChatWidget />
       </>
     );
   }

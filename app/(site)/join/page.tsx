@@ -1,8 +1,16 @@
 import JoinForm from "@/components/JoinForm";
-import config from "@/data/config.json";
+import { createClient } from "@supabase/supabase-js";
 
-export default function JoinPage() {
-  const open = config.registrationOpen;
+export const revalidate = 60; // Cache for 60 seconds
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
+
+export default async function JoinPage() {
+  const { data } = await supabase.from("site_config").select("registration_open").eq("id", 1).single();
+  const open = data?.registration_open ?? false;
 
   return (
     <>
