@@ -230,6 +230,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user) return; // Only track inactivity when logged in
+
+    let timeoutId: NodeJS.Timeout;
+
+    const performLogout = async () => {
+      console.log("Logging out due to inactivity...");
+      try {
+        await supabase.auth.signOut();
+        window.location.href = "/signin?reason=timeout";
+      } catch (err) {
+        window.location.href = "/signin?reason=timeout";
+      }
+    };
+
+    const resetTimer = () => {
+      clearTimeout(timeoutId);
+      // Auto-logout after 30 minutes of inactivity
+      timeoutId = setTimeout(performLogout, 30 * 60 * 1000);
+    };
+
+    // Initialize timer
+    resetTimer();
+
+    let throttleTimer = false;
+    const handleActivity = () => {
+      if (!throttleTimer) {
+        resetTimer();
+        throttleTimer = true;
+        // Throttle to avoid excessive resets on mousemove
+        setTimeout(() => { throttleTimer = false; }, 2000);
+      }
+    };
+
+    const events = ["mousedown", "mousemove", "keydown", "scroll", "touchstart"];
+    events.forEach(event => window.addEventListener(event, handleActivity, { passive: true }));
+
+    return () => {
+      clearTimeout(timeoutId);
+      events.forEach(event => window.removeEventListener(event, handleActivity));
+    };
+  }, [user]);
+
   const refreshUserData = async () => {
     if (user) {
       await fetchUserData(user.id);
