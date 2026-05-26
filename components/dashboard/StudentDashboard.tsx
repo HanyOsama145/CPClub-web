@@ -533,7 +533,7 @@ export default function StudentDashboard() {
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
           <div className="flex items-center gap-4 sm:gap-8">
             <div className="flex items-center shrink-0">
-              <img src="/students.png" alt="CPCLUB Student" className="h-12 sm:h-16 w-auto max-w-[200px] sm:max-w-[320px] object-contain" />
+              <img src="/Students.png" alt="CPCLUB Student" className="h-12 sm:h-16 w-auto max-w-[200px] sm:max-w-[320px] object-contain" />
             </div>
 
             <nav className="hidden md:flex items-center gap-1">
