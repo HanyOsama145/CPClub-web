@@ -923,7 +923,7 @@ export default function CoachDashboard({ onBackToAdmin }: CoachDashboardProps) {
             <div className="flex flex-col border-b border-dark-border/40">
               {/* Logo Area */}
               <div className="px-6 pt-6 pb-2 flex items-center justify-between">
-                <img src="/coaches_logo.png" alt="CPCLUB Coach" className="h-9 sm:h-[40px] w-auto object-contain" />
+                <img src="/Coaches_logo.png" alt="CPCLUB Coach" className="h-9 sm:h-[40px] w-auto object-contain" />
                 <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 hover:bg-dark-elevated/50 rounded-lg text-dark-muted">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
