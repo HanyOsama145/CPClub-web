@@ -66,6 +66,8 @@ export default function AdminTasks() {
     taskNumber: "",
     extraType: "",
     notes: "",
+    sessionTime: "",
+    roomNumber: "",
   });
 
   // Auto-generate title when type, taskNumber, or extraType changes
@@ -129,8 +131,10 @@ export default function AdminTasks() {
       if (formData.type === "Sheet" && formData.taskNumber) {
         taskData.sheetNumber = formData.taskNumber;
       }
-      if ((formData.type === "Topic Session" || formData.type === "Upsolving Session") && formData.sessionType.length > 0) {
-        taskData.sessionType = formData.sessionType;
+      if ((formData.type === "Topic Session" || formData.type === "Upsolving Session")) {
+        if (formData.sessionType.length > 0) taskData.sessionType = formData.sessionType;
+        if (formData.sessionTime) taskData.sessionTime = formData.sessionTime;
+        if (formData.roomNumber) taskData.roomNumber = formData.roomNumber;
       }
       if (formData.type === "Extra" && formData.extraType) {
         taskData.extraType = formData.extraType;
@@ -152,6 +156,8 @@ export default function AdminTasks() {
         taskNumber: "",
         extraType: "",
         notes: "",
+        sessionTime: "",
+        roomNumber: "",
       });
       setShowAssignForm(false);
 
@@ -669,54 +675,80 @@ export default function AdminTasks() {
 
               {/* Session Type - Only for Topic Session and Upsolving Session */}
               {(formData.type === "Topic Session" || formData.type === "Upsolving Session") && (
-                <div className="bg-dark-elevated border border-dark-border rounded-lg p-4">
-                  <label className="block text-sm font-medium text-dark-text mb-3">Session Type</label>
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-sm text-dark-text cursor-pointer hover:bg-dark-card p-2 rounded">
+                <div className="bg-dark-elevated border border-dark-border rounded-lg p-4 space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-dark-text mb-3">Session Type</label>
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-2 text-sm text-dark-text cursor-pointer hover:bg-dark-card p-2 rounded">
+                        <input
+                          type="checkbox"
+                          checked={formData.sessionType.includes("Onsite")}
+                          onChange={(e) => {
+                            const newTypes = e.target.checked
+                              ? [...formData.sessionType, "Onsite"]
+                              : formData.sessionType.filter((t) => t !== "Onsite");
+                            handleFormChange("sessionType", newTypes);
+                          }}
+                          className="w-4 h-4 rounded border-dark-border bg-dark-elevated text-primary focus:ring-primary cursor-pointer"
+                          disabled={submitting}
+                        />
+                        <span className="font-medium">Onsite</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-dark-text cursor-pointer hover:bg-dark-card p-2 rounded">
+                        <input
+                          type="checkbox"
+                          checked={formData.sessionType.includes("Online")}
+                          onChange={(e) => {
+                            const newTypes = e.target.checked
+                              ? [...formData.sessionType, "Online"]
+                              : formData.sessionType.filter((t) => t !== "Online");
+                            handleFormChange("sessionType", newTypes);
+                          }}
+                          className="w-4 h-4 rounded border-dark-border bg-dark-elevated text-primary focus:ring-primary cursor-pointer"
+                          disabled={submitting}
+                        />
+                        <span className="font-medium">Online</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-dark-text cursor-pointer hover:bg-dark-card p-2 rounded">
+                        <input
+                          type="checkbox"
+                          checked={formData.sessionType.includes("Session pre-recorded")}
+                          onChange={(e) => {
+                            const newTypes = e.target.checked
+                              ? [...formData.sessionType, "Session pre-recorded"]
+                              : formData.sessionType.filter((t) => t !== "Session pre-recorded");
+                            handleFormChange("sessionType", newTypes);
+                          }}
+                          className="w-4 h-4 rounded border-dark-border bg-dark-elevated text-primary focus:ring-primary cursor-pointer"
+                          disabled={submitting}
+                        />
+                        <span className="font-medium">Session pre-recorded</span>
+                      </label>
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-dark-border/40">
+                    <div>
+                      <label className="block text-sm font-medium text-dark-text mb-2">Time</label>
                       <input
-                        type="checkbox"
-                        checked={formData.sessionType.includes("Onsite")}
-                        onChange={(e) => {
-                          const newTypes = e.target.checked
-                            ? [...formData.sessionType, "Onsite"]
-                            : formData.sessionType.filter((t) => t !== "Onsite");
-                          handleFormChange("sessionType", newTypes);
-                        }}
-                        className="w-4 h-4 rounded border-dark-border bg-dark-elevated text-primary focus:ring-primary cursor-pointer"
+                        type="time"
+                        value={formData.sessionTime}
+                        onChange={(e) => handleFormChange("sessionTime", e.target.value)}
+                        className="w-full px-3 py-2 border border-dark-border bg-dark-bg text-dark-text rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                         disabled={submitting}
                       />
-                      <span className="font-medium">Onsite</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-dark-text cursor-pointer hover:bg-dark-card p-2 rounded">
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-dark-text mb-2">Room / Link</label>
                       <input
-                        type="checkbox"
-                        checked={formData.sessionType.includes("Online")}
-                        onChange={(e) => {
-                          const newTypes = e.target.checked
-                            ? [...formData.sessionType, "Online"]
-                            : formData.sessionType.filter((t) => t !== "Online");
-                          handleFormChange("sessionType", newTypes);
-                        }}
-                        className="w-4 h-4 rounded border-dark-border bg-dark-elevated text-primary focus:ring-primary cursor-pointer"
+                        type="text"
+                        value={formData.roomNumber}
+                        onChange={(e) => handleFormChange("roomNumber", e.target.value)}
+                        placeholder="e.g. Room 302, Meet Link"
+                        className="w-full px-3 py-2 border border-dark-border bg-dark-bg text-dark-text rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                         disabled={submitting}
                       />
-                      <span className="font-medium">Online</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-dark-text cursor-pointer hover:bg-dark-card p-2 rounded">
-                      <input
-                        type="checkbox"
-                        checked={formData.sessionType.includes("Session pre-recorded")}
-                        onChange={(e) => {
-                          const newTypes = e.target.checked
-                            ? [...formData.sessionType, "Session pre-recorded"]
-                            : formData.sessionType.filter((t) => t !== "Session pre-recorded");
-                          handleFormChange("sessionType", newTypes);
-                        }}
-                        className="w-4 h-4 rounded border-dark-border bg-dark-elevated text-primary focus:ring-primary cursor-pointer"
-                        disabled={submitting}
-                      />
-                      <span className="font-medium">Session pre-recorded</span>
-                    </label>
+                    </div>
                   </div>
                 </div>
               )}

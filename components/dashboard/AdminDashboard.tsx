@@ -6,6 +6,9 @@ import { useAuth } from "@/lib/AuthContext";
 import type { Task, User } from "@/lib/db";
 import AnimatedCounter from "./AnimatedCounter";
 import { DashboardSkeleton } from "./Skeleton";
+import AdminStudentAnnouncements from "./AdminStudentAnnouncements";
+import AdminTrainingSheets from "./AdminTrainingSheets";
+import AdminSessions from "./AdminSessions";
 import ActivityFeed from "./ActivityFeed";
 
 interface CoachProfile {
@@ -24,9 +27,10 @@ interface CoachProfile {
 
 interface AdminDashboardProps {
   setActivePage: (page: string) => void;
+  currentPage?: string;
 }
 
-export default function AdminDashboard({ setActivePage }: AdminDashboardProps) {
+export default function AdminDashboard({ setActivePage, currentPage }: AdminDashboardProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [coaches, setCoaches] = useState<User[]>([]);
   const [stats, setStats] = useState<ReturnType<typeof getDashboardStats> & { activeCoaches: number } | null>(null);

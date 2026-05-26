@@ -1,0 +1,280 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import crypto from "crypto";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+// Use service role to bypass RLS during background sync
+const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+const CF_API_KEY = process.env.CODEFORCES_API_KEY?.trim();
+const CF_API_SECRET = process.env.CODEFORCES_API_SECRET?.trim();
+
+// Helper to generate authenticated CF API URL
+function generateCFAuthUrl(methodName: string, params: Record<string, string>): string {
+  if (!CF_API_KEY || !CF_API_SECRET) {
+    // Fallback to unauthenticated URL if keys are not provided
+    const searchParams = new URLSearchParams(params);
+    return `https://codeforces.com/api/${methodName}?${searchParams.toString()}`;
+  }
+
+  const time = Math.floor(Date.now() / 1000).toString();
+  const rand = Math.floor(Math.random() * 900000 + 100000).toString(); // 6 digit random string
+
+  const allParams: Record<string, string> = {
+    ...params,
+    apiKey: CF_API_KEY,
+    time: time,
+  };
+
+  // Sort params lexicographically by key, then by value
+  const sortedKeys = Object.keys(allParams).sort();
+  const sortedParamsArr = sortedKeys.map(k => `${k}=${encodeURIComponent(allParams[k])}`);
+  const queryString = sortedParamsArr.join('&');
+
+  const textToHash = `${rand}/${methodName}?${queryString}#${CF_API_SECRET}`;
+  const hash = crypto.createHash('sha512').update(textToHash).digest('hex');
+  const apiSig = `${rand}${hash}`;
+
+  return `https://codeforces.com/api/${methodName}?${queryString}&apiSig=${apiSig}`;
+}
+
+export async function GET(request: Request) {
+  try {
+    const authHeader = request.headers.get("authorization");
+    if ((!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) && process.env.NODE_ENV !== 'development') {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // 1. Fetch all students who have a Codeforces handle
+    const { data: students, error: studentsError } = await supabase
+      .from("students")
+      .select("id, codeforces_handle, vjudge_handle, points")
+      .not("codeforces_handle", "is", null)
+      .neq("codeforces_handle", "");
+
+    if (studentsError) throw studentsError;
+    if (!students || students.length === 0) {
+      return NextResponse.json({ message: "No students to sync" });
+    }
+
+    const handles = students.map(s => s.codeforces_handle).join(";");
+
+    // 2. Fetch User Ratings & Info
+    const userInfoUrl = generateCFAuthUrl("user.info", { handles });
+    const userRes = await fetch(userInfoUrl);
+    const userData = await userRes.json();
+
+    if (userData.status === "OK") {
+      for (const cfUser of userData.result) {
+        const student = students.find(s => s.codeforces_handle?.toLowerCase() === cfUser.handle.toLowerCase());
+        if (student) {
+          await supabase
+            .from("students")
+            .update({ points: cfUser.rating || 0 })
+            .eq("id", student.id);
+        }
+      }
+    }
+
+    // 3. Fetch Activity (user.status) for heatmap
+    // Since hitting user.status for everyone simultaneously might trigger rate limits,
+    // we process sequentially with a small delay
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    for (const student of students) {
+      if (!student.codeforces_handle) continue;
+
+      try {
+        let cfSolvedToday = 0;
+        let vjSolvedToday = 0;
+
+        // --- Codeforces ---
+        try {
+          const statusUrl = generateCFAuthUrl("user.status", { handle: student.codeforces_handle, from: "1", count: "100" });
+          const statusRes = await fetch(statusUrl);
+          const statusData = await statusRes.json();
+
+          if (statusData.status === "OK") {
+            const todaySubmissions = statusData.result.filter((sub: any) => {
+              const subDate = new Date(sub.creationTimeSeconds * 1000).toISOString().split('T')[0];
+              return subDate === todayStr && sub.verdict === "OK";
+            });
+            cfSolvedToday = new Set(todaySubmissions.map((sub: any) => `${sub.problem.contestId}-${sub.problem.index}`)).size;
+          }
+        } catch (err) {
+          console.error(`Error fetching CF status for ${student.codeforces_handle}:`, err);
+        }
+
+        // --- VJudge ---
+        try {
+          // In sync-stats, we might only have codeforces_handle if we didn't query vjudge_handle
+          // Let's assume vjudge_handle might be null since we only selected codeforces_handle at the top of the file
+          // Wait, we need to query vjudge_handle at the top. Let's fallback to codeforces_handle if vjudge_handle is undefined.
+          const vjHandle = (student as any).vjudge_handle || student.codeforces_handle;
+          const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${vjHandle}`;
+          const vjRes = await fetch(vjStatusUrl);
+          const vjData = await vjRes.json();
+          
+          if (vjData && vjData.data) {
+            const todayVjSubmissions = vjData.data.filter((sub: any) => {
+              const subDate = new Date(sub.time).toISOString().split('T')[0];
+              return subDate === todayStr && sub.status === "Accepted";
+            });
+            vjSolvedToday = new Set(todayVjSubmissions.map((s:any) => s.problemId)).size;
+          }
+        } catch (err) {
+          console.error(`Error fetching VJudge status for ${student.codeforces_handle}:`, err);
+        }
+
+        const totalUniqueSolvedToday = cfSolvedToday + vjSolvedToday;
+
+        if (totalUniqueSolvedToday > 0) {
+          const { data: existingActivity } = await supabase
+            .from("student_activity")
+            .select("id, solved_count")
+            .eq("student_id", student.id)
+            .eq("date", todayStr)
+            .single();
+
+          if (existingActivity) {
+            await supabase
+              .from("student_activity")
+              .update({ solved_count: Math.max(existingActivity.solved_count, totalUniqueSolvedToday) })
+              .eq("id", existingActivity.id);
+          } else {
+            await supabase
+              .from("student_activity")
+              .insert({
+                student_id: student.id,
+                date: todayStr,
+                solved_count: totalUniqueSolvedToday
+              });
+          }
+        }
+      } catch (err) {
+        console.error(`Activity Error for ${student.codeforces_handle}:`, err);
+      }
+      
+      // Delay to avoid CF rate limiting
+      await new Promise(resolve => setTimeout(resolve, 300));
+    }
+
+    // 4. Fetch Training Sheets Progress
+    const { data: sheets } = await supabase
+      .from("training_sheets")
+      .select("id, codeforces_contest_id, vjudge_contest_id")
+      .or("codeforces_contest_id.not.is.null,vjudge_contest_id.not.is.null");
+
+    if (sheets && sheets.length > 0) {
+      for (const sheet of sheets) {
+        if (sheet.codeforces_contest_id) {
+
+        try {
+          const standingsUrl = generateCFAuthUrl("contest.standings", { contestId: sheet.codeforces_contest_id, showUnofficial: "true" });
+          const standingsRes = await fetch(standingsUrl);
+          const standingsData = await standingsRes.json();
+
+          if (standingsData.status === "OK") {
+            for (const row of standingsData.result.rows) {
+              const handle = row.party.members[0].handle;
+              const student = students.find(s => s.codeforces_handle?.toLowerCase() === handle.toLowerCase());
+              
+              if (student) {
+                // Calculate solved count (points in CF standings row represent solved problems if it's ICPC format)
+                let solvedCount = 0;
+                for (const problemResult of row.problemResults) {
+                  if (problemResult.points > 0) solvedCount++;
+                }
+
+                const { data: existingProgress } = await supabase
+                  .from("student_sheet_progress")
+                  .select("id")
+                  .eq("student_id", student.id)
+                  .eq("sheet_id", sheet.id)
+                  .single();
+
+                if (existingProgress) {
+                  await supabase
+                    .from("student_sheet_progress")
+                    .update({ solved_count: solvedCount, updated_at: new Date().toISOString() })
+                    .eq("id", existingProgress.id);
+                } else {
+                  await supabase
+                    .from("student_sheet_progress")
+                    .insert({
+                      student_id: student.id,
+                      sheet_id: sheet.id,
+                      solved_count: solvedCount
+                    });
+                }
+              }
+            }
+          }
+        } catch (err) {
+          console.error(`Error fetching standings for contest ${sheet.codeforces_contest_id}:`, err);
+        }
+        } else if (sheet.vjudge_contest_id) {
+          try {
+            const vjUrl = `https://vjudge.net/contest/rank/single/${sheet.vjudge_contest_id}`;
+            const vjRes = await fetch(vjUrl);
+            const vjData = await vjRes.json();
+            
+            const participantsMap = vjData.participants || {};
+            const solvedMap: Record<string, Set<number>> = {};
+            
+            for (const sub of (vjData.submissions || [])) {
+              const [pId, probId, accepted] = sub;
+              if (accepted === 1) {
+                if (!solvedMap[pId]) solvedMap[pId] = new Set();
+                solvedMap[pId].add(probId);
+              }
+            }
+
+            for (const pId of Object.keys(participantsMap)) {
+              const handle = participantsMap[pId][0];
+              const solvedCount = solvedMap[pId] ? solvedMap[pId].size : 0;
+              
+              const student = students.find(s => s.codeforces_handle?.toLowerCase() === handle.toLowerCase());
+              
+              if (student) {
+                const { data: existingProgress } = await supabase
+                  .from("student_sheet_progress")
+                  .select("id")
+                  .eq("student_id", student.id)
+                  .eq("sheet_id", sheet.id)
+                  .single();
+
+                if (existingProgress) {
+                  await supabase
+                    .from("student_sheet_progress")
+                    .update({ solved_count: solvedCount, updated_at: new Date().toISOString() })
+                    .eq("id", existingProgress.id);
+                } else {
+                  await supabase
+                    .from("student_sheet_progress")
+                    .insert({
+                      student_id: student.id,
+                      sheet_id: sheet.id,
+                      solved_count: solvedCount
+                    });
+                }
+              }
+            }
+          } catch (err) {
+            console.error(`Error fetching VJudge standings for contest ${sheet.vjudge_contest_id}:`, err);
+          }
+        }
+
+        // Delay
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
+
+    return NextResponse.json({ success: true, message: "Sync completed successfully" });
+
+  } catch (error: any) {
+    console.error("Sync API Error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

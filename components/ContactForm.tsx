@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
+import Turnstile from "react-turnstile";
 
 const topics = [
   "SPONSORSHIP",
@@ -15,6 +16,8 @@ export default function ContactForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [topic, setTopic] = useState<Topic>("SPONSORSHIP");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<any>(null);
 
   if (submitted) {
     return (
@@ -59,6 +62,7 @@ export default function ContactForm() {
           topic,
           subject: (form.elements.namedItem("subject") as HTMLInputElement).value,
           message: (form.elements.namedItem("message") as HTMLTextAreaElement).value,
+          captchaToken,
         };
 
         try {
@@ -72,6 +76,7 @@ export default function ContactForm() {
           setSubmitted(true);
         } catch {
           setError("Something went wrong. Please try again.");
+          setCaptchaToken(null);
         } finally {
           setLoading(false);
         }
@@ -141,11 +146,27 @@ export default function ContactForm() {
         </div>
       )}
 
+      {/* Captcha */}
+      {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? (
+        <div className="flex justify-center">
+          <Turnstile
+            sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+            onVerify={(token) => setCaptchaToken(token)}
+            onError={() => setError("Captcha verification failed. Please try again.")}
+            onExpire={() => setCaptchaToken(null)}
+          />
+        </div>
+      ) : (
+        <div className="text-coral text-sm">
+          Security verification unavailable. Please contact admin.
+        </div>
+      )}
+
       {/* Submit */}
       <div className="pt-4 border-t border-onyx/10 flex items-center justify-end">
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !captchaToken}
           className="inline-flex items-center gap-2 px-6 py-3 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? "Sending..." : "Send message"}{" "}

@@ -83,6 +83,54 @@ export interface Registration {
   created_at: string;
 }
 
+export interface StudentAnnouncement {
+  id: string;
+  title: string;
+  content: string;
+  level: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface TrainingSheet {
+  id: string;
+  name: string;
+  topic: string;
+  link: string;
+  total_problems: number;
+  level: string;
+  codeforces_contest_id?: string;
+  vjudge_contest_id?: string;
+  deadline?: string;
+  created_at: string;
+}
+
+export interface StudentSheetProgress {
+  id: string;
+  student_id: string;
+  sheet_id: string;
+  solved_count: number;
+  updated_at: string;
+}
+
+export interface StudentActivity {
+  id: string;
+  student_id: string;
+  date: string;
+  solved_count: number;
+}
+
+export interface Session {
+  id: string;
+  title: string;
+  description?: string;
+  session_date: string;
+  room_number?: string;
+  level: string;
+  session_type: string;
+  created_at: string;
+}
+
 // ==================== REGISTRATIONS ====================
 
 export const getRegistrations = async (): Promise<Registration[]> => {
@@ -192,7 +240,49 @@ export const addTask = async (taskData: {
   notes?: string;
   sheetNumber?: string;
   assignedBy?: string;
+  sessionTime?: string;
+  roomNumber?: string;
 }): Promise<string> => {
+  // If it's a session-type task, auto-create a student session first
+  let sessionId: string | null = null;
+  const isSessionTask = taskData.type === "Topic Session" || taskData.type === "Upsolving Session";
+
+  if (isSessionTask && taskData.deadline) {
+    // Map task level format ("0","1","2") to session level format ("Level 0","Level 1","Level 2")
+    const sessionLevel = taskData.level ? `Level ${taskData.level}` : "All";
+    // Determine session type from the task's sessionType array
+    const sessionTypes = taskData.sessionType || [];
+    const sType = sessionTypes.includes("Online") ? "Online" : "Lecture";
+    
+    // Combine date and time
+    let sessionDate = new Date(taskData.deadline);
+    if (taskData.sessionTime) {
+      const [hours, minutes] = taskData.sessionTime.split(':').map(Number);
+      if (!isNaN(hours) && !isNaN(minutes)) {
+        sessionDate.setHours(hours, minutes, 0, 0);
+      }
+    }
+
+    const { data: sessionData, error: sessionError } = await supabase
+      .from("sessions")
+      .insert({
+        title: taskData.title,
+        session_date: sessionDate.toISOString(),
+        room_number: taskData.roomNumber || (sessionTypes.includes("Online") ? "Online" : ""),
+        level: sessionLevel,
+        session_type: sType,
+      })
+      .select("id")
+      .single();
+
+    if (sessionError) {
+      console.error("Error auto-creating session for task:", sessionError);
+      // Don't block task creation if session creation fails
+    } else {
+      sessionId = sessionData.id;
+    }
+  }
+
   const { data, error } = await supabase
     .from("tasks")
     .insert({
@@ -207,12 +297,17 @@ export const addTask = async (taskData: {
       notes: taskData.notes || "",
       sheet_number: taskData.sheetNumber || "",
       excuses: [],
+      ...(sessionId ? { session_id: sessionId } : {}),
     })
     .select("id")
     .single();
 
   if (error) {
     console.error("Error adding task:", error);
+    // If task creation fails but we created a session, clean it up
+    if (sessionId) {
+      await supabase.from("sessions").delete().eq("id", sessionId);
+    }
     throw error;
   }
 
@@ -295,6 +390,17 @@ export const updateTask = async (
 };
 
 export const deleteTask = async (taskId: string): Promise<void> => {
+  // Check if the task has a linked session and delete it too
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("session_id")
+    .eq("id", taskId)
+    .single();
+
+  if (task?.session_id) {
+    await supabase.from("sessions").delete().eq("id", task.session_id);
+  }
+
   const { error } = await supabase.from("tasks").delete().eq("id", taskId);
   if (error) {
     console.error("Error deleting task:", error);
@@ -303,6 +409,21 @@ export const deleteTask = async (taskId: string): Promise<void> => {
 };
 
 export const deleteTasks = async (taskIds: string[]): Promise<void> => {
+  // Check for linked sessions and delete them too
+  const { data: tasks } = await supabase
+    .from("tasks")
+    .select("session_id")
+    .in("id", taskIds);
+
+  if (tasks) {
+    const sessionIds = tasks
+      .map((t) => t.session_id)
+      .filter((id): id is string => !!id);
+    if (sessionIds.length > 0) {
+      await supabase.from("sessions").delete().in("id", sessionIds);
+    }
+  }
+
   const { error } = await supabase.from("tasks").delete().in("id", taskIds);
   if (error) {
     console.error("Error deleting tasks:", error);
@@ -483,7 +604,7 @@ export const subscribeToAllTasks = (
 
   // Real-time subscription
   const channel: RealtimeChannel = supabase
-    .channel("all-tasks")
+    .channel(`all-tasks-${Math.random()}`)
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "tasks" },
@@ -507,7 +628,7 @@ export const subscribeToCoachTasks = (
 
   // Real-time subscription
   const channel: RealtimeChannel = supabase
-    .channel(`coach-tasks-${userId}`)
+    .channel(`coach-tasks-${userId}-${Math.random()}`)
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "tasks" },
@@ -530,7 +651,7 @@ export const subscribeToAllCoaches = (
 
   // Real-time subscription
   const channel: RealtimeChannel = supabase
-    .channel("all-coaches")
+    .channel(`all-coaches-${Math.random()}`)
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "users" },
@@ -622,7 +743,7 @@ export const subscribeToNotifications = (
 
   // Real-time subscription
   const channel: RealtimeChannel = supabase
-    .channel(`notifications-${userId}`)
+    .channel(`notifications-${userId}-${Math.random()}`)
     .on(
       "postgres_changes",
       {
@@ -768,3 +889,116 @@ export const deleteProfilePicture = async (userId: string): Promise<void> => {
   }
 };
 
+// ==================== STUDENT DASHBOARD ====================
+
+export const getStudentAnnouncements = async (level: string): Promise<StudentAnnouncement[]> => {
+  const { data, error } = await supabase
+    .from("student_announcements")
+    .select("*")
+    .in("level", [level, "All"])
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching student announcements:", error);
+    return [];
+  }
+  return data as StudentAnnouncement[];
+};
+
+export const getTrainingSheets = async (level: string): Promise<TrainingSheet[]> => {
+  const { data, error } = await supabase
+    .from("training_sheets")
+    .select("*")
+    .in("level", [level, "All"])
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching training sheets:", error);
+    return [];
+  }
+  return data as TrainingSheet[];
+};
+
+export const getStudentSheetProgress = async (studentId: string): Promise<StudentSheetProgress[]> => {
+  const { data, error } = await supabase
+    .from("student_sheet_progress")
+    .select("*")
+    .eq("student_id", studentId);
+
+  if (error) {
+    console.error("Error fetching student sheet progress:", error);
+    return [];
+  }
+  return data as StudentSheetProgress[];
+};
+
+export const getSessions = async (level: string): Promise<Session[]> => {
+  const { data, error } = await supabase
+    .from("sessions")
+    .select("*")
+    .in("level", [level, "All"])
+    .order("session_date", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching sessions:", error);
+    return [];
+  }
+  return data as Session[];
+};
+
+export const getStudentActivity = async (studentId: string): Promise<StudentActivity[]> => {
+  const { data, error } = await supabase
+    .from("student_activity")
+    .select("*")
+    .eq("student_id", studentId);
+
+  if (error) {
+    console.error("Error fetching student activity:", error);
+    return [];
+  }
+  return data as StudentActivity[];
+};
+
+export const subscribeToStudentAnnouncements = (
+  level: string,
+  callback: (data: StudentAnnouncement[]) => void
+): (() => void) => {
+  getStudentAnnouncements(level).then(callback);
+
+  const channel = supabase
+    .channel(`student-announcements-${Math.random()}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "student_announcements" },
+      () => {
+        getStudentAnnouncements(level).then(callback);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};
+
+export const subscribeToTrainingSheets = (
+  level: string,
+  callback: (data: TrainingSheet[]) => void
+): (() => void) => {
+  getTrainingSheets(level).then(callback);
+
+  const channel = supabase
+    .channel(`training-sheets-${Math.random()}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "training_sheets" },
+      () => {
+        getTrainingSheets(level).then(callback);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};

@@ -6,3 +6,19 @@ out
 *.log
 .vercel
 next-env.d.ts
+
+# Security
+cf-cookies.json
+test_signup.js
+test_students.js
+fix.js
+fix_calendar.js
+fix_calendar_dark.js
+fix_rls.js
+patch_db.js
+test_cheating.js
+test_security.js
+*.png
+*.PNG
+*.pdf
+security_audit_report.md

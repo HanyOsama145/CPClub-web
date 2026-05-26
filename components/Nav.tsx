@@ -20,11 +20,11 @@ export default function Nav() {
 
   return (
     <header
-      className="sticky top-0 z-40 border-b border-smoke/10"
+      className="sticky top-0 z-40 border-b border-white/10 shadow-sm transition-all duration-300"
       style={{
-        background: "rgba(22, 27, 57, 0.82)",
-        backdropFilter: "blur(16px) saturate(1.6)",
-        WebkitBackdropFilter: "blur(16px) saturate(1.6)",
+        background: "rgba(22, 27, 57, 0.85)",
+        backdropFilter: "blur(24px)",
+        WebkitBackdropFilter: "blur(24px)",
       }}
     >
       {/* Mobile: flex row with logo left, hamburger right */}
@@ -76,7 +76,7 @@ export default function Nav() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="relative px-3.5 py-2 text-[15px] font-medium tracking-tight transition-colors rounded-[4px] group"
+                className="relative px-4 py-2.5 text-[15px] font-medium tracking-wide transition-all rounded-full group overflow-hidden"
               >
                 <span
                   className={
@@ -90,10 +90,10 @@ export default function Nav() {
                 {active && (
                   <motion.span
                     layoutId="nav-active"
-                    className="absolute inset-0 bg-smoke/10 rounded-[4px]"
+                    className="absolute inset-0 bg-white/10 rounded-full"
                     transition={{
                       type: "spring",
-                      stiffness: 380,
+                      stiffness: 400,
                       damping: 30,
                     }}
                   />
@@ -107,7 +107,7 @@ export default function Nav() {
         <div className="justify-self-end">
           <Link
             href="/signin"
-            className="flex items-center gap-2 px-4 py-2 text-[14px] font-semibold tracking-tight text-smoke/80 hover:text-smoke bg-smoke/[0.08] hover:bg-smoke/[0.14] rounded-lg transition-all"
+            className="flex items-center gap-2 px-6 py-2.5 text-[14px] font-semibold tracking-wide text-[#161b39] bg-white hover:bg-white/90 rounded-full shadow-[0_0_15px_rgba(255,255,255,0.1)] hover:-translate-y-0.5 transition-all duration-300"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -161,9 +161,9 @@ export default function Nav() {
                 <Link
                   href="/signin"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-3 mt-2 text-[16px] font-semibold tracking-tight text-smoke bg-smoke/10 rounded-[4px] border border-smoke/10 transition-colors hover:bg-smoke/[0.14]"
+                  className="flex items-center justify-center gap-2 px-3 py-3 mt-2 text-[16px] font-semibold tracking-wide text-[#161b39] bg-white rounded-full transition-all active:scale-95"
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                   Sign In

@@ -6,8 +6,8 @@ const MODEL_NAME = "gpt-4o-mini";
 // ==================== MULTI-KEY ROTATION ====================
 const ALL_TOKENS = (() => {
   // Read tokens securely from server environment
-  const multi = process.env.GITHUB_TOKENS || process.env.NEXT_PUBLIC_GITHUB_TOKENS;
-  const single = process.env.GITHUB_TOKEN || process.env.NEXT_PUBLIC_GITHUB_TOKEN;
+  const multi = process.env.GITHUB_TOKENS;
+  const single = process.env.GITHUB_TOKEN;
   const raw = multi || single || "";
   const tokens = raw
     .split(",")
@@ -32,9 +32,44 @@ function rotateKey(): boolean {
   return true;
 }
 
+import { createClient } from "@supabase/supabase-js";
+
 export async function POST(req: Request) {
   try {
-    const { messages, useTools, tools } = await req.json();
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const token = authHeader.replace("Bearer ", "");
+    
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return NextResponse.json({ error: "Server Configuration Error" }, { status: 500 });
+    }
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    let { messages, useTools, tools } = await req.json();
+
+    if (!Array.isArray(messages)) {
+      return NextResponse.json({ error: "Invalid messages format" }, { status: 400 });
+    }
+
+    // Protect against payload exhaustion: limit to last 10 messages
+    if (messages.length > 10) {
+      messages = messages.slice(-10);
+    }
+
+    // Truncate each message content to max 2000 characters
+    messages = messages.map((m: any) => ({
+      ...m,
+      content: typeof m.content === 'string' ? m.content.substring(0, 2000) : m.content
+    }));
 
     const body: Record<string, any> = {
       model: MODEL_NAME,

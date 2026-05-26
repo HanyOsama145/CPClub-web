@@ -1,7 +1,7 @@
 import type { Task, User } from "./db";
 
 // Google Spreadsheet ID — loaded from environment variable
-const SPREADSHEET_ID = process.env.NEXT_PUBLIC_GOOGLE_SPREADSHEET_ID || "1hesj8wf30lB1MVHpYuSvgxussG1UIuH-PFZ9W8sVnOk";
+const SPREADSHEET_ID = process.env.NEXT_PUBLIC_GOOGLE_SPREADSHEET_ID || "";
 
 // Google Apps Script Web App URL — loaded from environment variable
 const APPS_SCRIPT_URL: string = process.env.NEXT_PUBLIC_GOOGLE_APPS_SCRIPT_URL || "";

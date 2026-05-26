@@ -3,17 +3,25 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
+import dynamic from 'next/dynamic';
 import LoadingScreen from "@/components/dashboard/LoadingScreen";
-import AdminSidebar from "@/components/dashboard/AdminSidebar";
-import AdminDashboard from "@/components/dashboard/AdminDashboard";
-import AdminTasks from "@/components/dashboard/AdminTasks";
-import AdminCalendar from "@/components/dashboard/AdminCalendar";
-import CoachDashboard from "@/components/dashboard/CoachDashboard";
 import NotificationBell from "@/components/dashboard/NotificationBell";
 import ProfilePage from "@/components/dashboard/ProfilePage";
 import ChatWidget from "@/components/dashboard/ChatWidget";
-import AdminEvents from "@/components/dashboard/AdminEvents";
-import AdminSettingsView from "@/components/dashboard/AdminSettingsView";
+
+// Lazy load role-specific heavy components to prevent bundle leaking
+const AdminSidebar = dynamic(() => import("@/components/dashboard/AdminSidebar"));
+const AdminDashboard = dynamic(() => import("@/components/dashboard/AdminDashboard"));
+const AdminTasks = dynamic(() => import("@/components/dashboard/AdminTasks"));
+const AdminCalendar = dynamic(() => import("@/components/dashboard/AdminCalendar"));
+const CoachDashboard = dynamic(() => import("@/components/dashboard/CoachDashboard"));
+const StudentDashboard = dynamic(() => import("@/components/dashboard/StudentDashboard"));
+const StudentOnboarding = dynamic(() => import("@/components/dashboard/StudentOnboarding"));
+const AdminEvents = dynamic(() => import("@/components/dashboard/AdminEvents"));
+const AdminSettingsView = dynamic(() => import("@/components/dashboard/AdminSettingsView"));
+const AdminStudentAnnouncements = dynamic(() => import("@/components/dashboard/AdminStudentAnnouncements"));
+const AdminTrainingSheets = dynamic(() => import("@/components/dashboard/AdminTrainingSheets"));
+const AdminSessions = dynamic(() => import("@/components/dashboard/AdminSessions"));
 
 function AdminLayout() {
   const [activePage, setActivePage] = useState("dashboard");
@@ -31,6 +39,12 @@ function AdminLayout() {
         return <AdminEvents />;
       case "calendar":
         return <AdminCalendar />;
+      case "student-announcements":
+        return <AdminStudentAnnouncements />;
+      case "training-sheets":
+        return <AdminTrainingSheets />;
+      case "sessions":
+        return <AdminSessions />;
       case "profile":
         return <ProfilePage />;
       case "coach-dashboard":
@@ -106,6 +120,12 @@ export default function DashboardPage() {
         <CoachDashboard />
       </>
     );
+  }
+  if (role === "student") {
+    return <StudentDashboard />;
+  }
+  if (role === "onboarding") {
+    return <StudentOnboarding />;
   }
 
   return (

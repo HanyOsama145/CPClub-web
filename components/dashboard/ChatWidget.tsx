@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { generateResponse, resetConversation } from "@/lib/aiAssistant";
 import { sendMessage, isAIAvailable, resetChat } from "@/lib/aiService";
 import { getAllTasks, getCoaches } from "@/lib/db";
+import DOMPurify from "isomorphic-dompurify";
 import type { Task, User } from "@/lib/db";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -334,15 +335,8 @@ export default function ChatWidget() {
   };
 
   const formatText = (text: string) => {
-    // First escape HTML to prevent XSS from AI output
-    const escaped = text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-    // Then apply safe formatting (bold, line breaks)
-    return escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>");
+    const formatted = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>");
+    return DOMPurify.sanitize(formatted, { ALLOWED_TAGS: ["strong", "br"] });
   };
 
   const handleResetChat = () => {

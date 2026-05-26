@@ -1,0 +1,257 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import crypto from "crypto";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+const CF_API_KEY = process.env.CODEFORCES_API_KEY?.trim();
+const CF_API_SECRET = process.env.CODEFORCES_API_SECRET?.trim();
+
+function generateCFAuthUrl(methodName: string, params: Record<string, string>): string {
+  if (!CF_API_KEY || !CF_API_SECRET) {
+    const searchParams = new URLSearchParams(params);
+    return `https://codeforces.com/api/${methodName}?${searchParams.toString()}`;
+  }
+
+  const time = Math.floor(Date.now() / 1000).toString();
+  const rand = Math.floor(Math.random() * 900000 + 100000).toString(); 
+
+  const allParams: Record<string, string> = {
+    ...params,
+    apiKey: CF_API_KEY,
+    time: time,
+  };
+
+  const sortedKeys = Object.keys(allParams).sort();
+  const sortedParamsArr = sortedKeys.map(k => `${k}=${encodeURIComponent(allParams[k])}`);
+  const queryString = sortedParamsArr.join('&');
+
+  const textToHash = `${rand}/${methodName}?${queryString}#${CF_API_SECRET}`;
+  const hash = crypto.createHash('sha512').update(textToHash).digest('hex');
+  const apiSig = `${rand}${hash}`;
+
+  return `https://codeforces.com/api/${methodName}?${queryString}&apiSig=${apiSig}`;
+}
+
+// In-memory rate limiting map
+const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
+const MAX_REQUESTS = 5; // max 5 requests per minute per IP
+
+const ipRateLimitMap = new Map<string, { count: number, resetTime: number }>();
+
+export async function POST(request: Request) {
+  try {
+    // 1. Check Rate Limit BEFORE doing any expensive work or DB queries
+    const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(',')[0].trim() || "127.0.0.1";
+    const now = Date.now();
+    const limitData = ipRateLimitMap.get(ip);
+
+    if (limitData) {
+      if (now > limitData.resetTime) {
+        ipRateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+      } else {
+        limitData.count++;
+        if (limitData.count > MAX_REQUESTS) {
+          return NextResponse.json({ error: "Too Many Requests" }, { status: 429 });
+        }
+      }
+    } else {
+      ipRateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+    }
+
+    const authHeader = request.headers.get("Authorization");
+    if (!authHeader) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const token = authHeader.replace("Bearer ", "");
+    
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseAnonKey) {
+      return NextResponse.json({ error: "Server Configuration Error" }, { status: 500 });
+    }
+    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+    const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(token);
+    
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { studentId } = body;
+
+    if (!studentId) {
+      return NextResponse.json({ error: "Missing studentId" }, { status: 400 });
+    }
+
+    // 1. Fetch the single student
+    const { data: student, error: studentError } = await supabase
+      .from("students")
+      .select("id, codeforces_handle, vjudge_handle, points")
+      .eq("id", studentId)
+      .single();
+
+    if (studentError || !student) {
+      return NextResponse.json({ error: "Student not found" }, { status: 404 });
+    }
+
+    if (!student.codeforces_handle) {
+      return NextResponse.json({ message: "No Codeforces handle configured" });
+    }
+
+    // 2. Fetch User Ratings & Info from CF
+    try {
+      const userInfoUrl = `https://codeforces.com/api/user.info?handles=${student.codeforces_handle}`;
+      const userRes = await fetch(userInfoUrl);
+      const userData = await userRes.json();
+
+      if (userData.status === "OK" && userData.result.length > 0) {
+        await supabase
+          .from("students")
+          .update({ points: userData.result[0].rating || 0 })
+          .eq("id", student.id);
+      }
+    } catch (err) {
+      console.error("CF User Info Error:", err);
+    }
+
+    // 3. Fetch Activity for heatmap (Codeforces + VJudge)
+    try {
+      const todayStr = new Date().toISOString().split('T')[0];
+      let cfSolvedToday = 0;
+      let vjSolvedToday = 0;
+
+      // --- Codeforces ---
+      try {
+        const statusUrl = generateCFAuthUrl("user.status", { handle: student.codeforces_handle, from: "1", count: "100" });
+        const statusRes = await fetch(statusUrl);
+        const statusData = await statusRes.json();
+
+        if (statusData.status === "OK") {
+          const todaySubmissions = statusData.result.filter((sub: any) => {
+            const subDate = new Date(sub.creationTimeSeconds * 1000).toISOString().split('T')[0];
+            return subDate === todayStr && sub.verdict === "OK";
+          });
+          cfSolvedToday = new Set(todaySubmissions.map((sub: any) => `${sub.problem.contestId}-${sub.problem.index}`)).size;
+        }
+      } catch (err) {
+        console.error("CF Activity Error:", err);
+      }
+
+      // --- VJudge ---
+      try {
+        const vjHandle = student.vjudge_handle || student.codeforces_handle;
+        const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${vjHandle}`;
+        const vjRes = await fetch(vjStatusUrl);
+        const vjData = await vjRes.json();
+        
+        if (vjData && vjData.data) {
+          const todayVjSubmissions = vjData.data.filter((sub: any) => {
+            const subDate = new Date(sub.time).toISOString().split('T')[0];
+            return subDate === todayStr && sub.status === "Accepted";
+          });
+          vjSolvedToday = new Set(todayVjSubmissions.map((s:any) => s.problemId)).size;
+        }
+      } catch (err) {
+        console.error("VJudge Activity Error:", err);
+      }
+
+      const totalUniqueSolvedToday = cfSolvedToday + vjSolvedToday;
+
+      if (totalUniqueSolvedToday > 0) {
+        const { data: existingActivity } = await supabase
+          .from("student_activity")
+          .select("id, solved_count")
+          .eq("student_id", student.id)
+          .eq("date", todayStr)
+          .single();
+
+        if (existingActivity) {
+          await supabase
+            .from("student_activity")
+            .update({ solved_count: Math.max(existingActivity.solved_count, totalUniqueSolvedToday) })
+            .eq("id", existingActivity.id);
+        } else {
+          await supabase
+            .from("student_activity")
+            .insert({
+              student_id: student.id,
+              date: todayStr,
+              solved_count: totalUniqueSolvedToday
+            });
+        }
+      }
+    } catch (err) {
+      console.error("Activity Sync Error:", err);
+    }
+
+    // 4. Fetch Training Sheets Progress (Only VJudge, since CF is blocked for private groups)
+    const { data: sheets } = await supabase
+      .from("training_sheets")
+      .select("id, codeforces_contest_id, vjudge_contest_id")
+      .not("vjudge_contest_id", "is", null);
+
+    if (sheets && sheets.length > 0) {
+      for (const sheet of sheets) {
+        try {
+          const vjUrl = `https://vjudge.net/contest/rank/single/${sheet.vjudge_contest_id}`;
+          const vjRes = await fetch(vjUrl);
+          const vjData = await vjRes.json();
+          
+          const participantsMap = vjData.participants || {};
+          const solvedMap: Record<string, Set<number>> = {};
+          
+          for (const sub of (vjData.submissions || [])) {
+            const [pId, probId, accepted] = sub;
+            if (accepted === 1) {
+              if (!solvedMap[pId]) solvedMap[pId] = new Set();
+              solvedMap[pId].add(probId);
+            }
+          }
+
+          for (const pId of Object.keys(participantsMap)) {
+            const handle = participantsMap[pId][0];
+            const solvedCount = solvedMap[pId] ? solvedMap[pId].size : 0;
+            
+            // Check against CF handle or VJudge handle
+            if (handle.toLowerCase() === student.codeforces_handle.toLowerCase() || 
+               (student.vjudge_handle && handle.toLowerCase() === student.vjudge_handle.toLowerCase())) {
+              
+              const { data: existingProgress } = await supabase
+                .from("student_sheet_progress")
+                .select("id")
+                .eq("student_id", student.id)
+                .eq("sheet_id", sheet.id)
+                .single();
+
+              if (existingProgress) {
+                await supabase
+                  .from("student_sheet_progress")
+                  .update({ solved_count: solvedCount, updated_at: new Date().toISOString() })
+                  .eq("id", existingProgress.id);
+              } else {
+                await supabase
+                  .from("student_sheet_progress")
+                  .insert({
+                    student_id: student.id,
+                    sheet_id: sheet.id,
+                    solved_count: solvedCount
+                  });
+              }
+              break; // Found the student, move to next sheet
+            }
+          }
+        } catch (err) {
+          console.error(`Error fetching VJudge standings for contest ${sheet.vjudge_contest_id}:`, err);
+        }
+      }
+    }
+
+    return NextResponse.json({ success: true, message: "Sync completed" });
+
+  } catch (error: any) {
+    console.error("Student Sync Error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

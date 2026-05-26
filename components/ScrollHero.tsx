@@ -176,7 +176,7 @@ function IntroSection() {
             </h1>
 
             <motion.p
-              className="mt-6 text-[15px] md:text-[16px] text-smoke/70 leading-relaxed max-w-[52ch]"
+              className="mt-6 text-[16px] md:text-[18px] font-medium text-smoke/95 leading-relaxed max-w-[52ch]"
               initial={{ opacity: 0, y: 20 }}
               animate={isInView ? { opacity: 1, y: 0 } : {}}
               transition={{ duration: 0.7, delay: 0.7 }}
@@ -258,8 +258,8 @@ function ChapterSection({
   const borderClass = isDark
     ? "border-[rgba(242,240,239,0.08)]"
     : "border-onyx/10";
-  const mutedClass = isDark ? "text-smoke/60" : "text-onyx/60";
-  const mutedSoftClass = isDark ? "text-smoke/40" : "text-onyx/45";
+  const mutedClass = isDark ? "text-smoke/90 font-medium" : "text-onyx/85 font-medium";
+  const mutedSoftClass = isDark ? "text-smoke/70 font-medium" : "text-onyx/70 font-medium";
   const factBorder = isDark
     ? "border-[rgba(242,240,239,0.10)]"
     : "border-onyx/10";
@@ -313,7 +313,7 @@ function ChapterSection({
       <div className={["w-14 h-[2px] mt-5 mb-5", tintAccent].join(" ")} />
       <p
         className={[
-          "text-[14px] md:text-[15px] leading-relaxed max-w-[48ch]",
+          "text-[15px] md:text-[16px] leading-relaxed max-w-[48ch]",
           mutedClass,
         ].join(" ")}
       >
@@ -332,7 +332,7 @@ function ChapterSection({
             >
               {f.value}
             </span>
-            <span className={["mono-label mt-1 sm:mt-1.5 text-[9px] sm:text-[11px]", mutedSoftClass].join(" ")}>
+            <span className={["mono-label mt-1 sm:mt-1.5 text-[10px] sm:text-[12px]", mutedSoftClass].join(" ")}>
               {f.label}
             </span>
           </div>

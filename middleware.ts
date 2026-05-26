@@ -44,6 +44,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Protect specific API routes
+  if (!user && (
+    request.nextUrl.pathname.startsWith("/api/ai") ||
+    request.nextUrl.pathname.startsWith("/api/sync-student") ||
+    request.nextUrl.pathname.startsWith("/api/events")
+  )) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   // If there is a user and they are trying to access signin/join (optional nice-to-have)
   if (user && request.nextUrl.pathname === "/signin") {
     const url = request.nextUrl.clone();
@@ -58,6 +67,9 @@ export const config = {
   // Apply middleware only to specific routes to save compute
   matcher: [
     "/dashboard/:path*",
-    "/signin"
+    "/signin",
+    "/api/ai/:path*",
+    "/api/sync-student/:path*",
+    "/api/events/:path*"
   ],
 };

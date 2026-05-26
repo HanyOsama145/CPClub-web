@@ -12,6 +12,15 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
+function formatDeadline(d: any): string {
+  if (!d) return '';
+  const date = new Date(d);
+  if (isNaN(date.getTime())) {
+    return escapeHtml(String(d));
+  }
+  return date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+}
+
 export async function POST(req: Request) {
   try {
     // 1. Authenticate the user
@@ -194,12 +203,7 @@ export async function POST(req: Request) {
               ${deadline ? `
               <div class="detail-row">
                 <div class="detail-label">Deadline:</div>
-                <div class="detail-value">${new Date(deadline).toLocaleDateString('en-US', { 
-                  weekday: 'long', 
-                  year: 'numeric', 
-                  month: 'long', 
-                  day: 'numeric' 
-                })}</div>
+                <div class="detail-value">${formatDeadline(deadline)}</div>
               </div>
               ` : ''}
               
@@ -250,7 +254,7 @@ This is an automated notification from CPC Task Management System.
 
     if (error) {
       console.error("Resend batch error:", error);
-      return NextResponse.json({ message: "Failed to send emails" }, { status: 500 });
+      return NextResponse.json({ message: "Failed to send emails", error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ message: "Emails sent successfully", data });

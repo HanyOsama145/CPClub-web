@@ -1,6 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 
+const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+const RATE_LIMIT = 5;
+const RATE_WINDOW = 60_000;
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateLimitMap.get(ip);
+  if (!entry || now > entry.resetTime) {
+    rateLimitMap.set(ip, { count: 1, resetTime: now + RATE_WINDOW });
+    return false;
+  }
+  entry.count++;
+  return entry.count > RATE_LIMIT;
+}
+
 // HTML escape utility to prevent injection
 function escapeHtml(str: string): string {
   return String(str)
@@ -18,8 +33,13 @@ function isValidEmail(email: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(',')[0].trim() || "127.0.0.1";
+    if (isRateLimited(ip)) {
+      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
+    }
+
     const body = await req.json();
-    const { name, email, topic, subject, message } = body;
+    const { name, email, topic, subject, message, captchaToken } = body;
 
     // Type + presence validation
     if (!name || !email || !subject || !message ||
@@ -37,6 +57,23 @@ export async function POST(req: NextRequest) {
     if (!isValidEmail(email)) {
       return NextResponse.json({ error: "Invalid email format" }, { status: 400 });
     }
+
+    // Validate captcha AFTER basic validation but before expensive operations
+    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+      if (!captchaToken) {
+        return NextResponse.json({ error: "Captcha verification required" }, { status: 400 });
+      }
+      const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `secret=${process.env.TURNSTILE_SECRET_KEY}&response=${captchaToken}`,
+      });
+      const verifyData = await verifyRes.json();
+      if (!verifyData.success) {
+        return NextResponse.json({ error: "Captcha verification failed" }, { status: 403 });
+      }
+    }
+
 
     const resend = new Resend(process.env.RESEND_API_KEY);
 

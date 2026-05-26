@@ -9,7 +9,7 @@ export default function HomePage() {
       {/* POWERED BY — RIC only, centered */}
       <section className="bg-smoke border-t border-onyx/10">
         <div className="mx-auto max-w-[1240px] px-4 sm:px-6 py-14 sm:py-20 text-center">
-          <div className="mono-label text-onyx/50">POWERED BY</div>
+          <div className="mono-label text-[14px] sm:text-[16px] font-bold tracking-widest text-onyx/80">POWERED BY</div>
 
           <a
             href="https://aast.edu/en/centers/ric/"
@@ -20,12 +20,12 @@ export default function HomePage() {
             <img
               src="/RIC-blackk.PNG"
               alt="Regional Informatics Center · AAST"
-              className="h-28 sm:h-40 md:h-56 w-auto object-contain mx-auto opacity-90 group-hover:opacity-100 transition-opacity"
+              className="h-32 sm:h-48 md:h-64 w-auto object-contain mx-auto opacity-90 group-hover:opacity-100 transition-opacity"
               draggable={false}
             />
           </a>
 
-          <div className="mt-6 mono-label text-onyx/40">
+          <div className="mt-6 mono-label text-[12px] sm:text-[13px] font-semibold tracking-wider text-onyx/70">
             REGIONAL INFORMATICS CENTER · AAST ABU QIR
           </div>
         </div>

@@ -26,7 +26,7 @@ interface AuthContextType {
   error: string | null;
   login: (email: string, password: string) => Promise<{ success: boolean; role: string }>;
   logout: () => Promise<void>;
-  signup: (email: string, password: string, name: string) => Promise<{ success: boolean; role: string }>;
+  signup: (email: string, password: string, name: string, role?: "coach" | "student", registrationNumber?: string) => Promise<{ success: boolean; role: string }>;
   refreshUserData: () => Promise<void>;
 }
 
@@ -51,33 +51,81 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchUserData = async (uid: string) => {
+    console.log("[AuthContext] fetchUserData started for uid:", uid);
     try {
-      const { data, error: fetchError } = await supabase
-        .from("users")
-        .select("*")
-        .eq("id", uid)
-        .single();
+      const intendedRole = typeof window !== 'undefined' ? localStorage.getItem('intendedRole') : null;
+      console.log("[AuthContext] intendedRole:", intendedRole);
 
-      if (fetchError || !data) {
-        console.warn("No user profile found:", fetchError?.message);
-        setRole(null);
-        setUserName(null);
+      if (intendedRole === 'student') {
+        const { data: studentData, error: studentError } = await supabase
+          .from("students")
+          .select("*")
+          .eq("id", uid)
+          .single();
+
+        console.log("[AuthContext] student fetch result:", { studentData, studentError });
+        if (studentError || !studentData) {
+          // Signed in as student but has no profile -> send to onboarding
+          setRole("onboarding");
+          setUserName("New Student");
+          setIsAlsoCoach(false);
+          return "onboarding";
+        }
+
+        setRole(studentData.role || "student");
+        setUserName(studentData.name || "Student");
+        setUserProfile(studentData);
         setIsAlsoCoach(false);
-        return null;
-      }
+        return studentData.role;
+      } else {
+        // Coach/Admin path
+        console.log("[AuthContext] fetching coach/admin path");
+        const { data, error: fetchError } = await supabase
+          .from("users")
+          .select("*")
+          .eq("id", uid)
+          .single();
 
-      setRole(data.role || "coach");
-      setUserName(data.name || "User");
-      setUserPhotoURL(data.photo_url || null);
-      setUserProfile(data);
-      setIsAlsoCoach(data.is_also_coach || false);
-      return data.role;
+        console.log("[AuthContext] coach/admin fetch result:", { data, fetchError });
+        if (fetchError || !data) {
+          console.log("[AuthContext] setting role to null due to error or no data");
+          setRole(null);
+          setUserName(null);
+          setIsAlsoCoach(false);
+          return null;
+        }
+
+        setRole(data.role || "coach");
+        setUserName(data.name || "User");
+        setUserPhotoURL(data.photo_url || null);
+        setUserProfile(data);
+        setIsAlsoCoach(data.is_also_coach || false);
+        return data.role;
+      }
     } catch (err) {
-      console.error("Error fetching user data:", err);
+      console.error("[AuthContext] Error fetching user data (catch block):", err);
       setRole(null);
       setUserName(null);
       return null;
     }
+  };
+
+  // Wrapper for fetchUserData with timeout to prevent infinite loading
+  const fetchUserDataWithTimeout = async (uid: string) => {
+    return new Promise<string | null>((resolve) => {
+      const timer = setTimeout(() => {
+        console.error("[AuthContext] fetchUserData timed out after 8 seconds");
+        resolve(null);
+      }, 8000);
+
+      fetchUserData(uid).then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      }).catch(() => {
+        clearTimeout(timer);
+        resolve(null);
+      });
+    });
   };
 
   const login = async (email: string, password: string) => {
@@ -129,14 +177,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const signup = async (email: string, password: string, name: string) => {
+  const signup = async (email: string, password: string, name: string, role: "coach" | "student" = "student", registrationNumber: string = "PENDING") => {
     try {
       setError(null);
       const { data, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: { name, role: "coach" },
+          data: { name, role, registration_number: registrationNumber },
         },
       });
 
@@ -155,7 +203,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (data.user) {
         await fetchUserData(data.user.id);
       }
-      return { success: true, role: "coach" };
+      return { success: true, role };
     } catch (err) {
       if (err instanceof Error && !error) {
         setError(err.message);
@@ -165,46 +213,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
+    console.log("[AuthContext] Main useEffect mounted");
     let mounted = true;
-
-    const initSession = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const currentUser = session?.user || null;
-        
-        if (mounted) setUser(currentUser);
-
-        if (currentUser) {
-          await fetchUserData(currentUser.id);
-          if (mounted) setLoading(false);
-        } else {
-          if (mounted) {
-            setRole(null);
-            setUserName(null);
-            setUserPhotoURL(null);
-            setUserProfile({});
-            setIsAlsoCoach(false);
-            setLoading(false);
-          }
-        }
-      } catch (err) {
-        console.warn("Session init fallback (timeout or error):", err);
-        if (mounted) setLoading(false);
-      }
-    };
-
-    initSession();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (_event === 'INITIAL_SESSION') return;
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log("[AuthContext] onAuthStateChange event:", event, "session:", session?.user?.id);
       
       const currentUser = session?.user || null;
       if (mounted) setUser(currentUser);
 
       if (currentUser) {
-        await fetchUserData(currentUser.id);
+        // Do NOT await this, it will deadlock GoTrueClient's initialization loop!
+        fetchUserDataWithTimeout(currentUser.id).then(() => {
+          if (mounted) setLoading(false);
+        });
       } else {
         if (mounted) {
           setRole(null);
@@ -212,11 +236,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setUserPhotoURL(null);
           setUserProfile({});
           setIsAlsoCoach(false);
+          setLoading(false);
         }
       }
     });
 
     return () => {
+      console.log("[AuthContext] Main useEffect unmounting");
       mounted = false;
       subscription.unsubscribe();
     };

@@ -27,7 +27,12 @@
       "Bash(ls \"C:\\\\Users\\\\hanyo\\\\Desktop\\\\coach-website-temp\\\\src\" 2>/dev/null || echo \"not found\")",
       "Bash(rd /s /q .next)",
       "Bash(dir /b /ad \"C:\\\\Users\\\\hanyo\\\\Desktop\")",
-      "Bash(findstr /i \"coach old cpclub\")"
+      "Bash(findstr /i \"coach old cpclub\")",
+      "mcp__mcp-registry__search_mcp_registry",
+      "WebFetch(domain:gist.github.com)",
+      "WebFetch(domain:gist.githubusercontent.com)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(git add *)"
     ]
   }
 }

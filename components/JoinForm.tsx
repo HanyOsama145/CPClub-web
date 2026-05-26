@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
+import Turnstile from "react-turnstile";
 
 type Level = "0" | "1" | "2" | "";
 
@@ -9,6 +10,8 @@ export default function JoinForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [level, setLevel] = useState<Level>("");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<any>(null);
 
   if (submitted) {
     return (
@@ -57,6 +60,7 @@ export default function JoinForm() {
           year: (form.elements.namedItem("year") as HTMLSelectElement).value,
           registration: (form.elements.namedItem("registration") as HTMLInputElement).value,
           level,
+          captchaToken,
         };
 
         try {
@@ -70,6 +74,7 @@ export default function JoinForm() {
           setSubmitted(true);
         } catch {
           setError("Something went wrong. Please try again.");
+          setCaptchaToken(null);
         } finally {
           setLoading(false);
         }
@@ -184,11 +189,27 @@ export default function JoinForm() {
         </div>
       )}
 
+      {/* Captcha */}
+      {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? (
+        <div className="flex justify-center">
+          <Turnstile
+            sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+            onVerify={(token) => setCaptchaToken(token)}
+            onError={() => setError("Captcha verification failed. Please try again.")}
+            onExpire={() => setCaptchaToken(null)}
+          />
+        </div>
+      ) : (
+        <div className="text-coral text-sm">
+          Security verification unavailable. Please contact admin.
+        </div>
+      )}
+
       {/* Submit */}
       <div className="pt-5 border-t border-onyx/10 flex items-center justify-end">
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !captchaToken}
           className="inline-flex items-center gap-2 px-6 py-3 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? "Submitting..." : "Submit application"}{" "}
