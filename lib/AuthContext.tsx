@@ -74,6 +74,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         setRole(studentData.role || "student");
         setUserName(studentData.name || "Student");
+        setUserPhotoURL(studentData.photo_url || null);
         setUserProfile(studentData);
         setIsAlsoCoach(false);
         return studentData.role;

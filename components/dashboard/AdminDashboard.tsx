@@ -230,7 +230,7 @@ export default function AdminDashboard({ setActivePage, currentPage }: AdminDash
         </div>
 
         {/* Coach Performance + Deadlines */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 items-start">
           <div className="glass-card rounded-2xl p-6">
             <h2 className="text-lg font-bold text-dark-text mb-6">Coach Performance</h2>
             <div className="space-y-4">

@@ -889,6 +889,52 @@ export const deleteProfilePicture = async (userId: string): Promise<void> => {
   }
 };
 
+// ==================== UNIFIED PROFILE PHOTO ====================
+// Single entry point for updating profile photos across all roles
+
+export const updateProfilePhoto = async (
+  userId: string,
+  role: string,
+  file: File
+): Promise<string> => {
+  // 1. Upload to storage (same bucket for everyone)
+  const photoUrl = await uploadProfilePicture(userId, file);
+
+  // 2. Update the correct table based on role
+  const table = role === "student" ? "students" : "users";
+  const { error } = await supabase
+    .from(table)
+    .update({ photo_url: photoUrl, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+
+  if (error) {
+    console.error(`Error updating photo in ${table}:`, error);
+    throw error;
+  }
+
+  return photoUrl;
+};
+
+export const removeProfilePhoto = async (
+  userId: string,
+  role: string
+): Promise<void> => {
+  // 1. Delete from storage
+  await deleteProfilePicture(userId);
+
+  // 2. Clear photo_url in the correct table
+  const table = role === "student" ? "students" : "users";
+  const { error } = await supabase
+    .from(table)
+    .update({ photo_url: "", updated_at: new Date().toISOString() })
+    .eq("id", userId);
+
+  if (error) {
+    console.error(`Error clearing photo in ${table}:`, error);
+    throw error;
+  }
+};
+
 // ==================== STUDENT DASHBOARD ====================
 
 export const getStudentAnnouncements = async (level: string): Promise<StudentAnnouncement[]> => {

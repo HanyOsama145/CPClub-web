@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
-import { supabase } from "@/lib/supabase";
-import { uploadProfilePicture } from "@/lib/db";
+import { updateProfilePhoto } from "@/lib/db";
 
 interface Props {
   userId: string;
@@ -130,16 +129,7 @@ export default function ProfileModal({
     
     setUploadingImage(true);
     try {
-      const photoUrl = await uploadProfilePicture(userId, file);
-      
-      // Update the DB
-      const { error } = await supabase
-        .from("students")
-        .update({ photo_url: photoUrl })
-        .eq("id", userId);
-        
-      if (error) throw error;
-      
+      await updateProfilePhoto(userId, "student", file);
       refreshUserData();
     } catch (err: any) {
       console.error("Upload Error:", err);

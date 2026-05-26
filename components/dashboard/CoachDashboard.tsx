@@ -10,6 +10,7 @@ import NotificationBell from "./NotificationBell";
 import AnimatedCounter from "./AnimatedCounter";
 import StatusBadge from "./StatusBadge";
 import ProfilePage from "./ProfilePage";
+import AdminTrainingSheets from "./AdminTrainingSheets";
 
 interface CoachDashboardProps {
   onBackToAdmin?: () => void;
@@ -779,7 +780,7 @@ export default function CoachDashboard({ onBackToAdmin }: CoachDashboardProps) {
   };
 
   return (
-    <div className="min-h-screen mesh-gradient flex">
+    <div className="flex h-screen mesh-gradient overflow-hidden">
       {loading ? (
         <div className="flex-1 flex flex-col lg:flex-row">
           {/* Skeleton sidebar */}
@@ -907,230 +908,126 @@ export default function CoachDashboard({ onBackToAdmin }: CoachDashboardProps) {
           )}
 
           {/* Mobile overlay */}
-          {sidebarOpen && <div className="fixed inset-0 bg-black bg-opacity-50 z-20 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+          {sidebarOpen && <div className="fixed inset-0 bg-black/50 z-20 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
           {/* Sidebar */}
           <div
             className={`
             fixed lg:static inset-y-0 left-0 z-30
-            w-72 glass-card shadow-2xl border-r border-dark-border/40 flex flex-col
+            w-64 glass-card border-r border-dark-border/40 flex flex-col
             transform transition-transform duration-300 ease-in-out
             ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
           `}
           >
-            <div className="p-4 sm:p-6 bg-gradient-primary">
-              {/* Close button on mobile */}
-              <button onClick={() => setSidebarOpen(false)} className="lg:hidden absolute top-4 right-4 p-2 hover:bg-white/10 rounded-lg text-white">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-
-              <div className="flex items-center gap-3 sm:gap-4 mb-4">
-                {userPhotoURL ? (
-                  <img
-                    src={userPhotoURL}
-                    alt="Profile"
-                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shadow-lg flex-shrink-0 border border-white/20"
-                  />
-                ) : (
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center text-lg sm:text-xl font-bold text-white shadow-lg flex-shrink-0 border border-white/20">
-                    {userName
-                      ? userName
-                          .split(" ")
-                          .map((n) => n[0])
-                          .join("")
-                          .toUpperCase()
-                          .slice(0, 2)
-                      : "U"}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg font-heading font-bold text-white truncate">{userName || "User"}</h2>
-                  <p className="text-xs sm:text-sm text-blue-100">Coach</p>
-                </div>
+            {/* Sidebar Header (Logo + Profile) */}
+            <div className="flex flex-col border-b border-dark-border/40">
+              {/* Logo Area */}
+              <div className="px-6 pt-6 pb-2 flex items-center justify-between">
+                <img src="/coaches_logo.png" alt="CPCLUB Coach" className="h-9 sm:h-[40px] w-auto object-contain" />
+                <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 hover:bg-dark-elevated/50 rounded-lg text-dark-muted">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:gap-3 mt-4">
-                <div className="bg-white bg-opacity-20 rounded-lg p-2 text-center backdrop-blur-sm">
-                  <div className="text-xl sm:text-2xl font-bold text-white">{tasks.length}</div>
-                  <div className="text-xs text-blue-100">Total Tasks</div>
-                </div>
-                <div className="bg-white bg-opacity-20 rounded-lg p-2 text-center backdrop-blur-sm">
-                  <div className="text-xl sm:text-2xl font-bold text-white">{tasks.filter((t) => t.status === "pending").length}</div>
-                  <div className="text-xs text-blue-100">Pending</div>
+
+              {/* User Profile */}
+              <div className="px-6 pt-3 pb-6">
+                <div className="flex items-center gap-3">
+                  {userPhotoURL ? (
+                    <img src={userPhotoURL} alt="" className="w-10 h-10 rounded-xl object-cover border border-dark-border/40 shadow-sm" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-secondary-cyan/20 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 shadow-sm">
+                      {userName?.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) || "U"}
+                    </div>
+                  )}
+                  <div className="truncate">
+                    <h2 className="text-sm font-bold text-dark-text truncate">{userName || "Coach"}</h2>
+                    <p className="text-xs text-dark-muted">Coach</p>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <nav className="flex-1 p-4 overflow-y-auto">
-              <div className="space-y-2">
+            {/* Nav */}
+            <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+              {[
+                { id: "dashboard", label: "Dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+                { id: "tasks", label: "Tasks", icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" },
+                { id: "calendar", label: "Calendar", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" },
+                { id: "training-sheets", label: "Training Sheets", icon: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" },
+                { id: "profile", label: "Profile", icon: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" },
+              ].map((item) => (
                 <button
+                  key={item.id}
                   onClick={() => {
-                    setActiveNav("dashboard");
+                    setActiveNav(item.id);
+                    if (item.id === "tasks") setViewMode("list");
+                    if (item.id === "calendar") setViewMode("month");
                     setSidebarOpen(false);
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                    activeNav === "dashboard"
-                      ? "bg-gradient-primary text-white shadow-lg shadow-primary/20"
+                    activeNav === item.id
+                      ? "bg-gradient-to-r from-primary to-primary-dark text-white shadow-lg shadow-primary/20"
                       : "text-dark-muted hover:text-dark-text hover:bg-dark-elevated/50"
                   }`}
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
                   </svg>
-                  Dashboard
+                  {item.label}
                 </button>
-                <button
-                  onClick={() => {
-                    setActiveNav("calendar");
-                    setViewMode("month");
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                    activeNav === "calendar"
-                      ? "bg-gradient-primary text-white shadow-lg shadow-primary/20"
-                      : "text-dark-muted hover:text-dark-text hover:bg-dark-elevated/50"
-                  }`}
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                  Calendar
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveNav("tasks");
-                    setViewMode("list");
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                    activeNav === "tasks"
-                      ? "bg-gradient-primary text-white shadow-lg shadow-primary/20"
-                      : "text-dark-muted hover:text-dark-text hover:bg-dark-elevated/50"
-                  }`}
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                    />
-                  </svg>
-                  Tasks
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveNav("profile");
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                    activeNav === "profile"
-                      ? "bg-gradient-primary text-white shadow-lg shadow-primary/20"
-                      : "text-dark-muted hover:text-dark-text hover:bg-dark-elevated/50"
-                  }`}
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                    />
-                  </svg>
-                  Profile
-                </button>
-              </div>
+              ))}
             </nav>
 
-            <div className="p-4 border-t border-dark-border">
-              <div className="bg-gradient-to-r from-primary/10 to-primary-light/10 rounded-lg p-4 border border-primary/20 mb-3">
-                <h4 className="text-sm font-bold text-dark-text mb-2">Today</h4>
-                <p className="text-xs text-dark-muted mb-3">{getTodayTasks().length} tasks due today</p>
-                {getTodayTasks().length > 0 && (
-                  <div className="space-y-2">
-                    {getTodayTasks().map((task) => (
-                      <div key={task.id} className="text-xs p-2 bg-dark-elevated rounded border border-dark-border">
-                        <div className="font-semibold text-dark-text truncate">{task.title}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+            {/* Footer */}
+            <div className="p-4 border-t border-dark-border/40">
               {/* Back to Admin button - only show if user is admin viewing coach dashboard */}
               {role === "admin" && onBackToAdmin && (
                 <button
                   onClick={onBackToAdmin}
-                  className="w-full px-4 py-3 mb-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors font-semibold flex items-center justify-center gap-2"
+                  className="w-full px-4 py-2.5 mb-2 bg-primary/10 text-primary rounded-xl hover:bg-primary/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                   </svg>
-                  <span>Back to Admin</span>
+                  Back to Admin
                 </button>
               )}
               <button
                 onClick={logout}
-                className="w-full px-4 py-2.5 bg-error/[0.08] text-error/80 rounded-xl hover:bg-error/[0.15] hover:text-error transition-all duration-200 text-sm font-medium flex items-center justify-center gap-2"
+                className="w-full px-4 py-2.5 bg-error/[0.08] text-error/80 rounded-xl hover:bg-error/[0.15] hover:text-error transition-all text-sm font-medium flex items-center justify-center gap-2"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                 </svg>
-                <span>Logout</span>
+                Logout
               </button>
             </div>
           </div>
 
           <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="bg-dark-card border-b border-dark-border/40 relative z-20">
-              <div className="px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-                <div className="flex items-center justify-between gap-4">
-                  {/* Hamburger button - mobile only */}
-                  <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 hover:bg-dark-elevated rounded-lg text-dark-text flex-shrink-0">
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                  </button>
-
-                  <div className="min-w-0 flex-1">
-                    <h1 className="text-lg sm:text-2xl font-heading font-bold text-dark-text truncate tracking-tight">
-                      {activeNav === "dashboard" && "Dashboard Overview"}
-                      {activeNav === "calendar" && "Calendar View"}
-                      {activeNav === "tasks" && "My Tasks"}
-                      {activeNav === "profile" && "My Profile"}
-                    </h1>
-                    <p className="text-xs sm:text-sm text-dark-muted mt-1 hidden sm:block">
-                      {activeNav === "dashboard" && "Your performance and task overview"}
-                      {activeNav === "calendar" && "Monthly task calendar and agenda"}
-                      {activeNav === "tasks" && "View and manage all your assigned tasks"}
-                      {activeNav === "profile" && "Your personal information"}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <NotificationBell />
-                    <div className="px-2 sm:px-4 py-1.5 sm:py-2 bg-primary/10 rounded-lg border border-primary/20">
-                      <span className="text-xs sm:text-sm font-semibold text-primary">
-                        {filteredTasks.length} <span className="hidden sm:inline">Tasks</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
+            {/* Mobile header */}
+            <div className="lg:hidden glass-card border-b border-dark-border/40 px-4 py-3 flex items-center justify-between gap-3 relative z-20">
+              <div className="flex items-center gap-3">
+                <button onClick={() => setSidebarOpen(true)} className="p-2 hover:bg-dark-elevated/50 rounded-xl text-dark-muted hover:text-dark-text transition-colors">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                </button>
+                <h1 className="text-base font-bold text-dark-text tracking-tight">
+                  {activeNav === "dashboard" && "Dashboard"}
+                  {activeNav === "calendar" && "Calendar"}
+                  {activeNav === "tasks" && "Tasks"}
+                  {activeNav === "profile" && "Profile"}
+                  {activeNav === "training-sheets" && "Training Sheets"}
+                </h1>
               </div>
+              <NotificationBell />
+            </div>
+            {/* Desktop notification bell */}
+            <div className="hidden lg:flex items-center justify-end px-6 py-3 glass-card border-b border-dark-border/40 relative z-20">
+              <NotificationBell />
             </div>
 
             <div className="flex-1 overflow-y-auto">
@@ -1597,6 +1494,12 @@ export default function CoachDashboard({ onBackToAdmin }: CoachDashboardProps) {
                       <h2 className="text-xl font-bold text-dark-text">Calendar</h2>
                     </div>
                     {renderCalendarView()}
+                  </div>
+                )}
+
+                {activeNav === "training-sheets" && (
+                  <div className="animate-fade-in -mx-4 sm:-mx-6 lg:-mx-8 -my-4 sm:-my-6 lg:-my-8">
+                    <AdminTrainingSheets />
                   </div>
                 )}
 

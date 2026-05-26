@@ -43,27 +43,33 @@ export default function AdminSidebar({ currentPage, setCurrentPage, isOpen, setI
         transform transition-transform duration-300 ease-in-out
         ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
       `}>
-        {/* Header */}
-        <div className="p-5 border-b border-dark-border/40">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              {userPhotoURL ? (
-                <img src={userPhotoURL} alt="" className="w-10 h-10 rounded-xl object-cover border border-dark-border/40" />
-              ) : (
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-secondary-cyan/20 flex items-center justify-center text-sm font-bold text-primary border border-primary/20">
-                  {userName?.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) || "U"}
-                </div>
-              )}
-              <div>
-                <h2 className="text-sm font-bold text-dark-text truncate">{userName || "Admin"}</h2>
-                <p className="text-xs text-dark-muted">Admin</p>
-              </div>
-            </div>
+        {/* Sidebar Header (Logo + Profile) */}
+        <div className="flex flex-col border-b border-dark-border/40">
+          {/* Logo Area */}
+          <div className="px-6 pt-6 pb-2 flex items-center justify-between">
+            <img src="/admin_logo.png" alt="CPCLUB Admin" className="h-9 sm:h-[40px] w-auto object-contain" />
             <button onClick={() => setIsOpen(false)} className="lg:hidden p-1.5 hover:bg-dark-elevated/50 rounded-lg text-dark-muted">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
+          </div>
+
+          {/* User Profile */}
+          <div className="px-6 pt-3 pb-6">
+            <div className="flex items-center gap-3">
+              {userPhotoURL ? (
+                <img src={userPhotoURL} alt="" className="w-10 h-10 rounded-xl object-cover border border-dark-border/40 shadow-sm" />
+              ) : (
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-secondary-cyan/20 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 shadow-sm">
+                  {userName?.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) || "U"}
+                </div>
+              )}
+              <div className="truncate">
+                <h2 className="text-sm font-bold text-dark-text truncate">{userName || "Admin"}</h2>
+                <p className="text-xs text-dark-muted">{isSuperAdmin ? "Super Admin" : "Coach"}</p>
+              </div>
+            </div>
           </div>
         </div>
 

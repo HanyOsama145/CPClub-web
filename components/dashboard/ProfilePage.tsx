@@ -5,7 +5,7 @@ import React, { useState, useRef, useCallback } from "react";
 import Cropper from "react-easy-crop";
 import type { Point, Area } from "react-easy-crop";
 import { useAuth } from "@/lib/AuthContext";
-import { updateUserProfile, uploadProfilePicture, deleteProfilePicture } from "@/lib/db";
+import { updateUserProfile, updateProfilePhoto, removeProfilePhoto } from "@/lib/db";
 
 // Helper to create a cropped image blob
 const createCroppedImage = (imageSrc: string, crop: Area): Promise<Blob> => {
@@ -125,8 +125,7 @@ export default function ProfilePage() {
     try {
       const blob = await createCroppedImage(cropImage, croppedAreaPixels);
       const file = new File([blob], "avatar.jpg", { type: "image/jpeg" });
-      const photoURL = await uploadProfilePicture(user.id, file);
-      await updateUserProfile(user.id, { photoURL });
+      await updateProfilePhoto(user.id, role || "coach", file);
       await refreshUserData();
       setMessage({ type: "success", text: "Profile picture updated" });
       setTimeout(() => setMessage(null), 3000);
@@ -144,8 +143,7 @@ export default function ProfilePage() {
     setShowRemoveConfirm(false);
     setUploadingPhoto(true);
     try {
-      await deleteProfilePicture(user.id);
-      await updateUserProfile(user.id, { photoURL: "" });
+      await removeProfilePhoto(user.id, role || "coach");
       await refreshUserData();
       setMessage({ type: "success", text: "Profile picture removed" });
       setTimeout(() => setMessage(null), 3000);
