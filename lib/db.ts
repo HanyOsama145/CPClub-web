@@ -894,14 +894,18 @@ export const deleteProfilePicture = async (userId: string): Promise<void> => {
 // Works for students, coaches, and admins — same user ID = same photo everywhere
 
 export const getProfilePhoto = async (userId: string): Promise<string> => {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("photo_url")
-    .eq("id", userId)
-    .single();
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("photo_url")
+      .eq("id", userId)
+      .single();
 
-  if (error || !data) return "";
-  return data.photo_url || "";
+    if (error || !data) return "";
+    return data.photo_url || "";
+  } catch {
+    return "";
+  }
 };
 
 export const updateProfilePhoto = async (
@@ -912,25 +916,29 @@ export const updateProfilePhoto = async (
   // 1. Upload to storage (same bucket for everyone)
   const photoUrl = await uploadProfilePicture(userId, file);
 
-  // 2. Upsert into the unified profiles table
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .upsert(
-      { id: userId, photo_url: photoUrl, updated_at: new Date().toISOString() },
-      { onConflict: "id" }
-    );
-
-  if (profileError) {
-    console.error("Error updating profiles table:", profileError);
-    throw profileError;
-  }
-
-  // 3. Also sync to the role-specific table for backward compatibility (leaderboard, etc.)
+  // 2. Update the role-specific table first (this always works)
   const table = role === "student" ? "students" : "users";
-  await supabase
+  const { error: tableError } = await supabase
     .from(table)
     .update({ photo_url: photoUrl })
     .eq("id", userId);
+
+  if (tableError) {
+    console.error(`Error updating photo in ${table}:`, tableError);
+    throw tableError;
+  }
+
+  // 3. Also try to upsert into unified profiles table (best-effort)
+  try {
+    await supabase
+      .from("profiles")
+      .upsert(
+        { id: userId, photo_url: photoUrl, updated_at: new Date().toISOString() },
+        { onConflict: "id" }
+      );
+  } catch (err) {
+    console.warn("Could not sync to profiles table:", err);
+  }
 
   return photoUrl;
 };
@@ -942,25 +950,29 @@ export const removeProfilePhoto = async (
   // 1. Delete from storage
   await deleteProfilePicture(userId);
 
-  // 2. Clear in unified profiles table
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .upsert(
-      { id: userId, photo_url: "", updated_at: new Date().toISOString() },
-      { onConflict: "id" }
-    );
-
-  if (profileError) {
-    console.error("Error clearing photo in profiles:", profileError);
-    throw profileError;
-  }
-
-  // 3. Also clear in the role-specific table
+  // 2. Clear in the role-specific table first (this always works)
   const table = role === "student" ? "students" : "users";
-  await supabase
+  const { error: tableError } = await supabase
     .from(table)
     .update({ photo_url: "" })
     .eq("id", userId);
+
+  if (tableError) {
+    console.error(`Error clearing photo in ${table}:`, tableError);
+    throw tableError;
+  }
+
+  // 3. Also try to clear in unified profiles table (best-effort)
+  try {
+    await supabase
+      .from("profiles")
+      .upsert(
+        { id: userId, photo_url: "", updated_at: new Date().toISOString() },
+        { onConflict: "id" }
+      );
+  } catch (err) {
+    console.warn("Could not sync to profiles table:", err);
+  }
 };
 
 // ==================== STUDENT DASHBOARD ====================
