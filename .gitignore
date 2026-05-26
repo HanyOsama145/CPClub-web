@@ -18,7 +18,5 @@ fix_rls.js
 patch_db.js
 test_cheating.js
 test_security.js
-*.png
-*.PNG
-*.pdf
+"CPC 2026 Brand Identity-1.pdf"
 security_audit_report.md
