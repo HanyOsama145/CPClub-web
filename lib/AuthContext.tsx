@@ -230,6 +230,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } = supabase.auth.onAuthStateChange((event, session) => {
       console.log("[AuthContext] onAuthStateChange event:", event, "session:", session?.user?.id);
       
+      // Auto-redirect to reset password page on recovery event
+      if (event === "PASSWORD_RECOVERY") {
+        if (typeof window !== "undefined" && !window.location.pathname.includes("/reset-password")) {
+          window.location.href = "/reset-password";
+          return;
+        }
+      }
+
       const currentUser = session?.user || null;
       if (mounted) setUser(currentUser);
 
