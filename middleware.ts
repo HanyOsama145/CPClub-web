@@ -2,7 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
-  // Start by creating a response object that we can modify
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -16,8 +15,6 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          // This ensures cookies are updated in both the incoming request 
-          // and the outgoing response
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           supabaseResponse = NextResponse.next({
             request,
@@ -30,15 +27,34 @@ export async function middleware(request: NextRequest) {
     }
   );
 
+  // Handle PKCE code exchange (password reset, magic links, etc.)
+  const code = request.nextUrl.searchParams.get("code");
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) {
+      // Determine where to redirect after code exchange
+      const next = request.nextUrl.searchParams.get("next") || request.nextUrl.pathname;
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = next;
+      redirectUrl.searchParams.delete("code");
+      redirectUrl.searchParams.delete("next");
+      
+      const redirectResponse = NextResponse.redirect(redirectUrl);
+      // Copy cookies from supabase response to redirect response
+      supabaseResponse.cookies.getAll().forEach(cookie => {
+        redirectResponse.cookies.set(cookie.name, cookie.value);
+      });
+      return redirectResponse;
+    }
+  }
+
   // Check if the user is authenticated
-  // We use getUser() instead of getSession() as it's more secure for server-side checks
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   // If there's no user and they are trying to access a protected route
   if (!user && request.nextUrl.pathname.startsWith("/dashboard")) {
-    // Redirect to the sign-in page
     const url = request.nextUrl.clone();
     url.pathname = "/signin";
     return NextResponse.redirect(url);
@@ -53,7 +69,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // If there is a user and they are trying to access signin/join (optional nice-to-have)
+  // If there is a user and they are trying to access signin/join
   if (user && request.nextUrl.pathname === "/signin") {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
@@ -64,10 +80,11 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Apply middleware only to specific routes to save compute
   matcher: [
     "/dashboard/:path*",
     "/signin",
+    "/reset-password",
+    "/auth/callback",
     "/api/ai/:path*",
     "/api/sync-student/:path*",
     "/api/events/:path*"

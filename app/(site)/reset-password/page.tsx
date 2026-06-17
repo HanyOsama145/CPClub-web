@@ -15,19 +15,6 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     setMounted(true);
 
-    // Handle PKCE code exchange (Supabase redirects with ?code=xxx)
-    const url = new URL(window.location.href);
-    const code = url.searchParams.get("code");
-    if (code) {
-      supabase.auth.exchangeCodeForSession(code).then(({ error: exchangeError }) => {
-        if (exchangeError) {
-          setError(exchangeError.message);
-        }
-        // Clean up the URL
-        window.history.replaceState(null, "", window.location.pathname);
-      });
-    }
-
     // Check URL hash for errors (e.g. if the reset link expired or was already used)
     if (window.location.hash) {
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
