@@ -15,13 +15,25 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     setMounted(true);
 
+    // Handle PKCE code exchange (Supabase redirects with ?code=xxx)
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("code");
+    if (code) {
+      supabase.auth.exchangeCodeForSession(code).then(({ error: exchangeError }) => {
+        if (exchangeError) {
+          setError(exchangeError.message);
+        }
+        // Clean up the URL
+        window.history.replaceState(null, "", window.location.pathname);
+      });
+    }
+
     // Check URL hash for errors (e.g. if the reset link expired or was already used)
-    if (typeof window !== "undefined" && window.location.hash) {
+    if (window.location.hash) {
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
       const hashError = hashParams.get("error_description");
       if (hashError) {
         setError(hashError.replace(/\+/g, ' '));
-        // Clear the ugly error from the URL
         setTimeout(() => {
           window.history.replaceState(null, "", window.location.pathname);
         }, 100);
@@ -29,10 +41,9 @@ export default function ResetPasswordPage() {
     }
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      async (event) => {
         if (event === "PASSWORD_RECOVERY") {
           // This confirms the user clicked the reset link successfully.
-          // Let's clear the ugly token from the URL bar for better UX and security!
           setTimeout(() => {
             window.history.replaceState(null, "", window.location.pathname);
           }, 100);
