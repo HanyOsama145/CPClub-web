@@ -1,0 +1,120 @@
+import { google } from "googleapis";
+import { Readable } from "stream";
+
+// Initialize the Google Auth client
+const auth = new google.auth.GoogleAuth({
+  credentials: {
+    client_email: process.env.GOOGLE_CLIENT_EMAIL,
+    private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+  },
+  scopes: ["https://www.googleapis.com/auth/drive"],
+});
+
+const drive = google.drive({ version: "v3", auth });
+
+export const ROOT_FOLDER_ID = process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID!;
+
+/**
+ * List all files and folders inside a specific Google Drive folder.
+ */
+export async function listDriveFiles(folderId: string = ROOT_FOLDER_ID) {
+  try {
+    const res = await drive.files.list({
+      q: `'${folderId}' in parents and trashed = false`,
+      fields: "files(id, name, mimeType, webViewLink, webContentLink, iconLink, createdTime, size)",
+      orderBy: "folder, name", // Folders first, then alphabetically
+    });
+    return res.data.files || [];
+  } catch (error) {
+    console.error("Error listing Drive files:", error);
+    throw error;
+  }
+}
+
+/**
+ * Create a new folder inside a specific Google Drive folder.
+ */
+export async function createDriveFolder(name: string, parentFolderId: string = ROOT_FOLDER_ID) {
+  try {
+    const fileMetadata = {
+      name: name,
+      mimeType: "application/vnd.google-apps.folder",
+      parents: [parentFolderId],
+    };
+    
+    const res = await drive.files.create({
+      requestBody: fileMetadata,
+      fields: "id, name",
+    });
+    
+    // Make the new folder accessible to anyone with the link
+    await drive.permissions.create({
+      fileId: res.data.id!,
+      requestBody: {
+        role: 'reader',
+        type: 'anyone',
+      },
+    });
+
+    return res.data;
+  } catch (error) {
+    console.error("Error creating Drive folder:", error);
+    throw error;
+  }
+}
+
+
+/**
+ * Upload a file to Google Drive.
+ */
+export async function uploadDriveFile(
+  fileBuffer: Buffer,
+  fileName: string,
+  mimeType: string,
+  parentFolderId: string = ROOT_FOLDER_ID
+) {
+  try {
+    const fileMetadata = {
+      name: fileName,
+      parents: [parentFolderId],
+    };
+    
+    const media = {
+      mimeType: mimeType,
+      body: Readable.from(fileBuffer),
+    };
+
+    const res = await drive.files.create({
+      requestBody: fileMetadata,
+      media: media,
+      fields: "id, name, webViewLink, webContentLink",
+    });
+
+    // Make the file publicly accessible
+    await drive.permissions.create({
+      fileId: res.data.id!,
+      requestBody: {
+        role: "reader",
+        type: "anyone",
+      },
+    });
+
+    return res.data;
+  } catch (error) {
+    console.error("Error uploading to Drive:", error);
+    throw error;
+  }
+}
+
+/**
+ * Delete a file or folder from Google Drive.
+ */
+export async function deleteDriveFile(fileId: string) {
+  try {
+    await drive.files.delete({ fileId });
+    return true;
+  } catch (error) {
+    console.error("Error deleting Drive file:", error);
+    throw error;
+  }
+}

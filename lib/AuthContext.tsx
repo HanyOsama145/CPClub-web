@@ -56,13 +56,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const intendedRole = typeof window !== 'undefined' ? localStorage.getItem('intendedRole') : null;
       console.log("[AuthContext] intendedRole:", intendedRole);
 
-      // Fetch profile photo from unified profiles table
-      const { data: profileData } = await supabase
-        .from("profiles")
-        .select("photo_url")
-        .eq("id", uid)
-        .single();
-      const profilePhoto = profileData?.photo_url || null;
+      // Fetch from students or users directly based on intendedRole
 
       if (intendedRole === 'student') {
         const { data: studentData, error: studentError } = await supabase
@@ -82,7 +76,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         setRole(studentData.role || "student");
         setUserName(studentData.name || "Student");
-        setUserPhotoURL(profilePhoto || studentData.photo_url || null);
+        setUserPhotoURL(studentData.photo_url || null);
         setUserProfile(studentData);
         setIsAlsoCoach(false);
         return studentData.role;
@@ -106,7 +100,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         setRole(data.role || "coach");
         setUserName(data.name || "User");
-        setUserPhotoURL(profilePhoto || data.photo_url || null);
+        setUserPhotoURL(data.photo_url || null);
         setUserProfile(data);
         setIsAlsoCoach(data.is_also_coach || false);
         return data.role;

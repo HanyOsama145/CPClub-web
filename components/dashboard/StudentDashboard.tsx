@@ -10,10 +10,9 @@ import { getExternalContests, ExternalContest } from "@/lib/contests";
 import AnimatedCounter from "./AnimatedCounter";
 import StudentCalendar from "./StudentCalendar";
 import ActivityHeatmap from "./ActivityHeatmap";
-import ProfileModal from "./ProfileModal";
+import SettingsModal from "./SettingsModal";
+import DriveUI from "./DriveUI";
 import ProfilePage from "./ProfilePage";
-import PreferencesModal from "./PreferencesModal";
-
 // ─── Types ───────────────────────────────────────────────
 interface SheetItem {
   id: string;
@@ -433,101 +432,8 @@ export default function StudentDashboard() {
 
   return (
     <div className={`flex flex-col h-screen overflow-hidden ${t.bg} ${t.text} transition-colors duration-300`}>
-      {/* ─── Profile Modal ─── */}
-      {showProfileModal && (
-        <ProfileModal 
-          userId={user?.id || ""}
-          userName={userName || "Student"} 
-          userEmail={userProfile?.email ? String(userProfile.email) : ""} 
-          userPhoto={userProfile?.photo_url ? String(userProfile.photo_url) : ""}
-          level={String(userProfile?.level || "Level 0")} 
-          cfHandle={userProfile?.codeforces_handle ? String(userProfile.codeforces_handle) : ""}
-          cfRating={Number(userProfile?.points || 0)}
-          streak={Number(userProfile?.streak || 0)}
-          totalSolved={sheetProgress.reduce((a, p) => a + (p.solved_count || 0), 0)}
-          refreshUserData={refreshUserData}
-          onClose={() => setShowProfileModal(false)} 
-        />
-      )}
-
-      {/* ─── Preferences Modal ─── */}
-      {showPreferences && (
-        <PreferencesModal 
-          userEmail={userProfile?.email ? String(userProfile.email) : ""} 
-          onClose={() => setShowPreferences(false)} 
-        />
-      )}
-
-      {/* ─── Linked Accounts Modal ─── */}
-      {showSettings && (
-        <>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60]" onClick={() => setShowSettings(false)} />
-          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-            <div className="w-full max-w-[480px] glass-card rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] overflow-hidden animate-scale-in">
-              {/* Header */}
-              <div className="bg-gradient-to-r from-[#0071BC] to-[#2E3192] p-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-white/15 backdrop-blur-sm text-white flex items-center justify-center font-black text-[18px] border border-white/10">
-                      {userName?.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="text-white">
-                      <h3 className="text-[16px] font-bold">{userName}</h3>
-                      <p className="text-white/50 text-[12px]">{userProfile.email ? String(userProfile.email) : ""}</p>
-                    </div>
-                  </div>
-                  <button onClick={() => setShowSettings(false)} className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
-                    <svg className="w-4 h-4 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                  </button>
-                </div>
-                <div className="flex items-center gap-2 mt-3">
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white/80 text-[10px] font-bold border border-white/10">{String(userProfile.level || "Level 0")}</span>
-                  {userProfile.registration_number ? (
-                    <span className="text-[10px] text-white/35 font-mono">{String(userProfile.registration_number)}</span>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="p-6 space-y-5">
-                <p className="text-[12px] text-smoke/30">Link your competitive programming handles so coaches can track your progress.</p>
-
-                {[
-                  { label: "Codeforces Handle", key: "cf_handle" as const, placeholder: "e.g. tourist" },
-                  { label: "Vjudge Handle", key: "vjudge_handle" as const, placeholder: "e.g. john_doe" },
-                  { label: "AtCoder Handle", key: "atcoder_handle" as const, placeholder: "e.g. tourist" },
-                ].map((field) => (
-                  <div key={field.key}>
-                    <label className="block text-[11px] font-bold text-smoke/30 uppercase tracking-wider mb-2">{field.label}</label>
-                    <input
-                      type="text"
-                      value={settingsForm[field.key]}
-                      onChange={(e) => setSettingsForm(prev => ({ ...prev, [field.key]: e.target.value }))}
-                      placeholder={field.placeholder}
-                      className="w-full px-4 py-3 bg-white/[0.04] border border-white/[0.06] rounded-xl text-[14px] text-smoke focus:outline-none focus:border-[#29ABE2]/40 focus:ring-2 focus:ring-[#0071BC]/10 placeholder:text-smoke/15 transition-all"
-                    />
-                  </div>
-                ))}
-
-                <div className="flex items-center gap-3 pt-3 border-t border-white/[0.06]">
-                  <button
-                    onClick={handleSaveSettings}
-                    disabled={settingsSaving}
-                    className="px-6 py-3 bg-[#0071BC] text-white text-[13px] font-bold rounded-xl hover:bg-[#29ABE2] transition-colors shadow-lg shadow-[#0071BC]/20 disabled:opacity-50"
-                  >
-                    {settingsSaving ? "Saving..." : "Save Changes"}
-                  </button>
-                  <button onClick={() => setShowSettings(false)} className="px-4 py-3 text-[13px] font-medium text-smoke/30 hover:text-smoke/60 transition-colors">Cancel</button>
-                  {settingsMessage && (
-                    <span className={`text-[12px] font-medium ${settingsMessage === "Saved!" ? "text-[#39B54A]" : "text-coral"}`}>
-                      {settingsMessage}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+      {/* ─── Settings Modal ─── */}
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
 
       {/* ─── Top Navigation ─── */}
       <header className={`${t.header} sticky top-0 z-50 relative ${t.headerGlow} transition-colors duration-300`}>
@@ -594,33 +500,11 @@ export default function StudentDashboard() {
                       <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-[#0071BC]/15 text-[#0071BC] text-[10px] font-bold tracking-wide">{String(userProfile.level || "LEVEL 0")}</span>
                     </div>
                     <button
-                      onClick={() => { setShowProfileModal(true); setProfileDropdownOpen(false); }}
-                      className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                      My Profile
-                    </button>
-                    <button
-                      onClick={() => { setActiveTab("profile"); setProfileDropdownOpen(false); }}
-                      className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                      Edit Profile
-                    </button>
-                    <button
                       onClick={() => { setShowSettings(true); setProfileDropdownOpen(false); }}
                       className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
-                      Linked Accounts
-                    </button>
-                    <div className={`w-full h-px ${t.dropdownDivider} my-1`} />
-                    <button
-                      onClick={() => { setShowPreferences(true); setProfileDropdownOpen(false); }}
-                      className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
-                    >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                      Preferences
+                      Settings
                     </button>
 
                     <button
@@ -1124,28 +1008,8 @@ export default function StudentDashboard() {
               <p className={`${t.textMuted} text-[14px] mt-1`}>Lecture slides, recordings, editorials, and resources for {String(userProfile.level || "Level 0")}</p>
             </div>
 
-            {/* Coming Soon State */}
-            <div className={`${t.card} rounded-2xl p-8 sm:p-12 text-center`}>
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#0071BC]/20 to-[#2E3192]/20 flex items-center justify-center mx-auto mb-5 border border-[#0071BC]/10">
-                <svg className="w-8 h-8 text-[#29ABE2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-              </div>
-              <h3 className={`text-[18px] font-bold ${t.text} mb-2`}>Materials Coming Soon</h3>
-              <p className={`${t.textMuted} text-[14px] max-w-md mx-auto leading-relaxed`}>
-                Lecture slides, video recordings, problem editorials, and curated resources will appear here once your coaches start uploading them.
-              </p>
-              <div className="flex items-center justify-center gap-4 mt-6">
-                {[
-                  { icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />, label: "Slides", color: "text-[#29ABE2]" },
-                  { icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />, label: "Recordings", color: "text-[#39B54A]" },
-                  { icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />, label: "Editorials", color: "text-[#F7931E]" },
-                  { icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />, label: "Resources", color: "text-coral" },
-                ].map((item, i) => (
-                  <div key={i} className={`flex flex-col items-center gap-1.5 p-3 rounded-xl ${isDark ? "bg-white/[0.03] border border-white/[0.04]" : "bg-gray-50 border border-gray-100"}`}>
-                    <svg className={`w-5 h-5 ${item.color}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">{item.icon}</svg>
-                    <span className={`text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>{item.label}</span>
-                  </div>
-                ))}
-              </div>
+            <div className="mt-4">
+              <DriveUI isCoach={false} userLevel={String(userProfile.level || "Level 0")} />
             </div>
           </div>
         )}
