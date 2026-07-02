@@ -1,11 +1,24 @@
 import { google } from "googleapis";
 import { Readable } from "stream";
 
+// Normalize a PEM private key coming from an environment variable.
+// Env storage can escape newlines in several ways depending on the host
+// (Vercel, .env files, shell quoting): real newlines, single-escaped "\n",
+// or double-escaped "\\n". Handle all of them so the key parses correctly.
+function normalizePrivateKey(key?: string): string | undefined {
+  if (!key) return key;
+  return key
+    .replace(/\\r/g, "")      // strip escaped carriage returns
+    .replace(/\\\\n/g, "\n")  // double-escaped \\n -> newline
+    .replace(/\\n/g, "\n")    // single-escaped \n  -> newline
+    .trim();
+}
+
 // Initialize the Google Auth client
 const auth = new google.auth.GoogleAuth({
   credentials: {
     client_email: process.env.GOOGLE_CLIENT_EMAIL,
-    private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+    private_key: normalizePrivateKey(process.env.GOOGLE_PRIVATE_KEY),
   },
   scopes: ["https://www.googleapis.com/auth/drive"],
 });
