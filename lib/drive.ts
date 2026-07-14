@@ -7,7 +7,14 @@ import { Readable } from "stream";
 // or double-escaped "\\n". Handle all of them so the key parses correctly.
 function normalizePrivateKey(key?: string): string | undefined {
   if (!key) return key;
-  return key
+  let k = key.trim();
+  // Strip accidental surrounding quotes. This is a very common mistake when
+  // copying a quoted value from a .env file into a hosting dashboard (Vercel),
+  // which — unlike dotenv — stores the quotes literally and breaks the PEM.
+  if ((k.startsWith('"') && k.endsWith('"')) || (k.startsWith("'") && k.endsWith("'"))) {
+    k = k.slice(1, -1);
+  }
+  return k
     .replace(/\\r/g, "")      // strip escaped carriage returns
     .replace(/\\\\n/g, "\n")  // double-escaped \\n -> newline
     .replace(/\\n/g, "\n")    // single-escaped \n  -> newline

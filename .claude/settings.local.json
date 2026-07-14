@@ -32,7 +32,17 @@
       "WebFetch(domain:gist.github.com)",
       "WebFetch(domain:gist.githubusercontent.com)",
       "mcp__Claude_Preview__preview_start",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(rm -rf .next-audit)",
+      "Bash(echo \"BUILD_DONE exit=$?\")",
+      "Bash(awk '{print $5, $9}')",
+      "Bash(rm -f audit_upgrade.log)",
+      "Bash(npx tsc *)",
+      "Bash(echo \"TSC_EXIT=$?\")",
+      "Bash(npm audit *)",
+      "Bash(echo \"FINAL_BUILD exit=$?\")",
+      "Bash(git fetch *)",
+      "mcp__visualize__show_widget"
     ]
   }
 }

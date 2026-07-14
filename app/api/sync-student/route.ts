@@ -65,16 +65,47 @@ export async function POST(request: Request) {
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const token = authHeader.replace("Bearer ", "");
-    
+    const token = authHeader.replace("Bearer ", "").trim();
+
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!supabaseAnonKey) {
       return NextResponse.json({ error: "Server Configuration Error" }, { status: 500 });
     }
     const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
-    const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(token);
-    
-    if (authError || !user) {
+
+    // Verify the token against Supabase. This is a server-to-server call, so on a
+    // slow/unstable connection it can transiently fail to connect. Retry a few
+    // times with backoff before giving up, so users on poor internet aren't
+    // wrongly rejected. A genuinely invalid token returns an authError (no retry).
+    let user = null;
+    let lastNetworkError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { data, error: authError } = await supabaseAuth.auth.getUser(token);
+        if (authError) {
+          // The auth server responded and rejected the token — don't retry.
+          return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+        user = data.user;
+        break;
+      } catch (networkErr) {
+        // Connection-level failure (timeout/DNS) — wait and retry.
+        lastNetworkError = networkErr;
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        }
+      }
+    }
+
+    if (!user) {
+      if (lastNetworkError) {
+        console.error("sync-student: could not reach auth server:", lastNetworkError);
+        return NextResponse.json({ error: "Service temporarily unavailable, please try again" }, { status: 503 });
+      }
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -83,6 +114,19 @@ export async function POST(request: Request) {
 
     if (!studentId) {
       return NextResponse.json({ error: "Missing studentId" }, { status: 400 });
+    }
+
+    // Object-level authorization: a caller may only sync their own data,
+    // unless they are an admin. Prevents IDOR via an arbitrary studentId.
+    if (user.id !== studentId) {
+      const { data: adminRow } = await supabase
+        .from("users")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+      if (adminRow?.role !== "admin") {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
     }
 
     // 1. Fetch the single student

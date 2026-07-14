@@ -22,10 +22,40 @@ const dmMono = localFont({
   display: "swap",
 });
 
+const SITE_URL = "https://www.cpclub.dev";
+const SITE_DESC =
+  "The Competitive Programming Club at AAST Abu Qir — training students for ICPC, ECPC, and Codeforces rated rounds since 2022.";
+
 export const metadata: Metadata = {
-  title: "CPClub",
-  description:
-    "The Competitive Programming Club at AAST Abu Qir — training students for ICPC, ECPC, and Codeforces rated rounds since 2022.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "CPClub — Competitive Programming Club at AAST",
+    template: "%s — CPClub",
+  },
+  description: SITE_DESC,
+  keywords: [
+    "competitive programming",
+    "CPClub",
+    "AAST",
+    "ICPC",
+    "ECPC",
+    "Codeforces",
+    "Arab Academy",
+  ],
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: "CPClub",
+    title: "CPClub — Competitive Programming Club at AAST",
+    description: SITE_DESC,
+    images: [{ url: "/ric_white_cpc.png", width: 1200, height: 630, alt: "Competitive Programming Club" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "CPClub — Competitive Programming Club at AAST",
+    description: SITE_DESC,
+    images: ["/ric_white_cpc.png"],
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

@@ -93,6 +93,13 @@ export async function GET(request: Request) {
               </div>
               <p>Make sure to come prepared and on time!</p>
               <p>Best regards,<br/>CPClub Team</p>
+              <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 28px 0 14px;" />
+              <p style="color: #999; font-size: 12px; line-height: 1.6; margin: 0;">
+                You're receiving this because you're a member of the Competitive Programming Club at AAST.
+                To stop receiving session reminders, email
+                <a href="mailto:cpclub@aast.edu?subject=Unsubscribe%20from%20reminders" style="color: #0071BC;">cpclub@aast.edu</a>.
+                <br/>&copy; ${new Date().getFullYear()} Competitive Programming Club &middot; Arab Academy for Science &amp; Technology
+              </p>
             </div>
           `
         });

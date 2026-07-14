@@ -58,11 +58,25 @@ export default async function EventsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {posts.map((p, i) => (
-              <PostCard key={i} post={p} />
-            ))}
-          </div>
+          {posts.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {posts.map((p, i) => (
+                <PostCard key={i} post={p} />
+              ))}
+            </div>
+          ) : (
+            <div className="border border-dashed border-onyx/15 rounded-[6px] bg-white py-20 text-center">
+              <div className="w-14 h-14 rounded-full bg-onyx/[0.04] grid place-items-center mx-auto mb-4">
+                <svg className="w-7 h-7 text-onyx/30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p className="text-[15px] font-black tracking-tight text-onyx/70">No posts yet</p>
+              <p className="text-[13px] text-onyx/45 mt-1.5 max-w-[34ch] mx-auto leading-relaxed">
+                New contests, sessions, and announcements will show up here. Check back soon.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
