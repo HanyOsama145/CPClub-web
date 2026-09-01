@@ -1,4 +1,28 @@
 /** @type {import('next').NextConfig} */
+const isDev = process.env.NODE_ENV !== 'production';
+
+// script-src: dev needs 'unsafe-eval' for React Fast Refresh (HMR). In
+// production we drop plain 'unsafe-eval' (no arbitrary JS eval) and allow only
+// 'wasm-unsafe-eval', which Cloudflare Turnstile's WebAssembly needs.
+// 'unsafe-inline' stays because Next injects inline hydration scripts; removing
+// it safely would require a per-request nonce.
+const scriptSrc = isDev
+  ? "'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com"
+  : "'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com";
+
+const csp = [
+  "default-src 'self'",
+  `script-src ${scriptSrc}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://codeforces.com https://kontests.net",
+  "frame-src 'self' https://challenges.cloudflare.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ') + ';';
+
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -6,10 +30,7 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   { key: 'X-DNS-Prefetch-Control', value: 'on' },
-  { 
-    key: 'Content-Security-Policy', 
-    value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://codeforces.com https://kontests.net; frame-src 'self' https://challenges.cloudflare.com; font-src 'self' https://fonts.gstatic.com;" 
-  },
+  { key: 'Content-Security-Policy', value: csp },
 ];
 
 const nextConfig = {

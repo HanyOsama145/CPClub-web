@@ -46,7 +46,11 @@
       "Bash(cd \"C:\\\\Users\\\\hanyo\\\\Downloads\" && ls -la VAPT_Report_cpclub.dev.docx 2>&1 | head -3)",
       "Bash(pandoc -t markdown \"VAPT_Report_cpclub.dev.docx\")",
       "Bash(python -c \"import docx\")",
-      "Bash(python -c ' *)"
+      "Bash(python -c ' *)",
+      "Bash(echo \"BUILD_EXIT=$?\")",
+      "Bash(node -e \"const c=require\\('./next.config.js'\\); c.headers\\(\\).then\\(h=>console.log\\('next.config valid, header groups:', h.length, '| poweredByHeader:', c.poweredByHeader, '| experimental:', c.experimental\\)\\)\")",
+      "Bash(NODE_ENV=production node -e \"const c=require\\('./next.config.js'\\); c.headers\\(\\).then\\(h=>{const csp=h[0].headers.find\\(x=>x.key==='Content-Security-Policy'\\).value; console.log\\(csp.match\\(/script-src[^;]*/\\)[0]\\); console.log\\('has unsafe-eval \\(plain\\):', /unsafe-eval/.test\\(csp.match\\(/script-src[^;]*/\\)[0]\\) && !/wasm-unsafe-eval/.test\\(csp.match\\(/script-src[^;]*/\\)[0].replace\\('wasm-unsafe-eval',''\\)\\)\\);}\\)\")",
+      "Bash(NODE_ENV=development node -e \"delete require.cache[require.resolve\\('./next.config.js'\\)]; const c=require\\('./next.config.js'\\); c.headers\\(\\).then\\(h=>console.log\\(h[0].headers.find\\(x=>x.key==='Content-Security-Policy'\\).value.match\\(/script-src[^;]*/\\)[0]\\)\\)\")"
     ]
   }
 }
