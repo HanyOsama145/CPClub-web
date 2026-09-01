@@ -854,6 +854,32 @@ export const notifyTaskAssignment = async (
 
 const BUCKET = "profile-pictures";
 
+// ==================== EVENT IMAGES ====================
+// Store event cover images on our own Supabase Storage instead of embedding
+// third-party (Facebook CDN) signed URLs that expire and leak signing params.
+const EVENT_BUCKET = "event-images";
+
+export const uploadEventImage = async (file: File): Promise<string> => {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please choose an image file.");
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Image must be 5MB or smaller.");
+  }
+
+  const fileExt = (file.name.split(".").pop() || "jpg").toLowerCase();
+  const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
+
+  const { error } = await supabase.storage
+    .from(EVENT_BUCKET)
+    .upload(fileName, file, { cacheControl: "3600", upsert: false });
+
+  if (error) throw error;
+
+  const { data } = supabase.storage.from(EVENT_BUCKET).getPublicUrl(fileName);
+  return data.publicUrl;
+};
+
 export const uploadProfilePicture = async (
   userId: string,
   file: File

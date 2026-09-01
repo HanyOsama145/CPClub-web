@@ -135,7 +135,7 @@ function PostCard({ post }: { post: Post }) {
 
   if (post.link) {
     return (
-      <a href={post.link} target="_blank" rel="noreferrer" className="flex">
+      <a href={post.link} target="_blank" rel="noopener noreferrer" className="flex">
         {inner}
       </a>
     );

@@ -14,11 +14,28 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // F-05: don't advertise the framework via the X-Powered-By header.
+  poweredByHeader: false,
   async headers() {
     return [
       {
         source: '/:path*',
         headers: securityHeaders,
+      },
+      // F-01: keep private/auth areas out of search indexes without relying on
+      // robots.txt to enumerate them. Access control is still enforced by
+      // middleware + Supabase RLS; this only stops indexing.
+      {
+        source: '/dashboard/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/signin',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/reset-password',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
     ];
   },

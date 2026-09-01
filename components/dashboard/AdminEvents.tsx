@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { uploadEventImage } from "@/lib/db";
 import { useAuth } from "@/lib/AuthContext";
 
 type Event = {
@@ -21,6 +22,23 @@ export default function AdminEvents() {
   const [isCreating, setIsCreating] = useState(false);
   const [formData, setFormData] = useState({ title: "", date: "", description: "", image: "", link: "" });
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const url = await uploadEventImage(file);
+      setFormData((prev) => ({ ...prev, image: url }));
+    } catch (err: any) {
+      setError(err.message || "Failed to upload image");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
 
   useEffect(() => {
     fetchEvents();
@@ -142,13 +160,29 @@ export default function AdminEvents() {
                 onChange={e => setFormData({ ...formData, description: e.target.value })}
                 className="w-full bg-dark-bg/50 border border-dark-border/50 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-primary/50 transition-colors resize-none"
               />
-              <input
-                type="url"
-                placeholder="Image URL (Right-click Facebook image -> Copy image address)"
-                value={formData.image}
-                onChange={e => setFormData({ ...formData, image: e.target.value })}
-                className="w-full bg-dark-bg/50 border border-dark-border/50 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-primary/50 transition-colors"
-              />
+              {/* Event cover image — uploaded to our own storage */}
+              <div className="space-y-2">
+                {formData.image ? (
+                  <div className="relative group">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={formData.image} alt="Event cover" className="w-full h-40 object-cover rounded-xl border border-dark-border/50" />
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, image: "" })}
+                      className="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/60 text-white text-xs font-semibold hover:bg-black/80 transition-colors"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <label className={`flex flex-col items-center justify-center gap-2 w-full h-32 border border-dashed border-dark-border/60 rounded-xl cursor-pointer hover:border-primary/50 transition-colors ${uploading ? "opacity-60 pointer-events-none" : ""}`}>
+                    <svg className="w-6 h-6 text-dark-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    <span className="text-sm text-dark-muted font-medium">{uploading ? "Uploading..." : "Upload cover image"}</span>
+                    <span className="text-[11px] text-dark-muted/60">PNG or JPG, up to 5MB</span>
+                    <input type="file" accept="image/*" onChange={handleImageSelect} disabled={uploading} className="hidden" />
+                  </label>
+                )}
+              </div>
               <input
                 type="url"
                 placeholder="Facebook Post Link"
@@ -160,10 +194,10 @@ export default function AdminEvents() {
 
             <button
               type="submit"
-              disabled={isCreating}
+              disabled={isCreating || uploading}
               className="w-full mt-4 bg-primary text-white py-2.5 rounded-xl font-bold hover:bg-primary-dark disabled:opacity-50 transition-colors"
             >
-              {isCreating ? "Posting..." : "Post to Website"}
+              {isCreating ? "Posting..." : uploading ? "Uploading image..." : "Post to Website"}
             </button>
           </form>
         </div>

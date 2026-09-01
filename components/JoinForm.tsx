@@ -28,7 +28,7 @@ export default function JoinForm() {
             href="https://codeforces.com/problemset"
             className="underline underline-offset-2 hover:text-onyx transition-colors"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
             Codeforces Problemset
           </a>{" "}

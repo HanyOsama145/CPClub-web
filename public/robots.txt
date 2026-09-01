@@ -1,12 +1,6 @@
 # Crawl rules for cpclub.dev
+# Private areas (dashboard, auth, API) are excluded from indexing via the
+# X-Robots-Tag: noindex response header rather than being listed here, so we
+# don't advertise internal paths to anyone who reads this file.
 User-agent: *
 Allow: /
-Disallow: /dashboard
-Disallow: /dashboard/*
-Disallow: /api/
-Disallow: /api/*
-Disallow: /signin
-Disallow: /reset-password
-
-# Sitemap
-Sitemap: https://cpclub.dev/sitemap.xml

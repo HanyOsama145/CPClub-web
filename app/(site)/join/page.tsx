@@ -107,7 +107,7 @@ export default async function JoinPage() {
                   <a
                     href="https://www.facebook.com/AASTCPClub"
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 mt-8 px-5 py-2.5 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors"
                   >
                     Follow CPClub <span className="font-mono">→</span>

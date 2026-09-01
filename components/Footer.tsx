@@ -69,7 +69,7 @@ function FooterCol({
               <a
                 href={l.href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-[13px] text-smoke/80 hover:text-smoke transition-colors"
               >
                 {l.label}

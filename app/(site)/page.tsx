@@ -179,7 +179,7 @@ export default async function HomePage() {
           <a
             href="https://aast.edu/en/centers/ric/"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="mt-10 inline-block group"
           >
             <img
@@ -232,7 +232,7 @@ function HomeEventCard({ post }: { post: EventPost }) {
 
   if (post.link) {
     return (
-      <a href={post.link} target="_blank" rel="noreferrer" className="flex">
+      <a href={post.link} target="_blank" rel="noopener noreferrer" className="flex">
         {inner}
       </a>
     );

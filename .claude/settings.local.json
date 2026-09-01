@@ -42,7 +42,11 @@
       "Bash(npm audit *)",
       "Bash(echo \"FINAL_BUILD exit=$?\")",
       "Bash(git fetch *)",
-      "mcp__visualize__show_widget"
+      "mcp__visualize__show_widget",
+      "Bash(cd \"C:\\\\Users\\\\hanyo\\\\Downloads\" && ls -la VAPT_Report_cpclub.dev.docx 2>&1 | head -3)",
+      "Bash(pandoc -t markdown \"VAPT_Report_cpclub.dev.docx\")",
+      "Bash(python -c \"import docx\")",
+      "Bash(python -c ' *)"
     ]
   }
 }
