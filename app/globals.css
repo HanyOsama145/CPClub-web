@@ -208,11 +208,10 @@ html, body {
 @keyframes badgeBounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
 .badge-bounce { animation: badgeBounce 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 
-/* Dashboard scrollbar */
-.dashboard-area::-webkit-scrollbar { width: 6px; height: 6px; }
-.dashboard-area::-webkit-scrollbar-track { background: rgba(10, 14, 39, 0.5); }
-.dashboard-area::-webkit-scrollbar-thumb { background: rgba(42, 47, 74, 0.5); border-radius: 3px; }
-.dashboard-area::-webkit-scrollbar-thumb:hover { background: rgba(0, 113, 188, 0.4); }
+/* Dashboard scrollbar — hidden (content still scrolls) */
+.dashboard-area { scrollbar-width: none; -ms-overflow-style: none; }
+.dashboard-area::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.dashboard-area::-webkit-scrollbar-button { display: none; }
 
 /* Dashboard focus states */
 .dashboard-area input:focus-visible,

@@ -14,6 +14,16 @@ interface Props {
 
 export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
   const isDark = theme === "dark";
+  // Theme-aware tokens (light branch matches the public website)
+  const cardCls = isDark ? "glass-card" : "bg-white border border-onyx/10 shadow-sm";
+  const txt = isDark ? "text-smoke" : "text-onyx";
+  const txtMuted = isDark ? "text-smoke/40" : "text-onyx/50";
+  const txtFaint = isDark ? "text-smoke/30" : "text-onyx/40";
+  const emptyCell = isDark ? "bg-white/[0.06]" : "bg-onyx/[0.06]";
+  const hoverRing = isDark ? "hover:ring-white/50" : "hover:ring-onyx/30";
+  const selectCls = isDark
+    ? "bg-white/[0.04] border-white/[0.08] text-smoke"
+    : "bg-white border-onyx/15 text-onyx";
   const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
 
   // Determine available years from activity
@@ -103,7 +113,7 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
   }, [selectedYear, activity]);
 
   const getStreakIntensity = (count: number) => {
-    if (count === 0) return isDark ? "bg-white/[0.06]" : "bg-gray-100";
+    if (count === 0) return emptyCell;
     if (count <= 2) return "bg-[#39B54A]/35";
     if (count <= 4) return "bg-[#39B54A]/60";
     if (count <= 6) return "bg-[#39B54A]/80";
@@ -114,22 +124,22 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
   const dayLabels = ["Sun", "", "Tue", "", "Thu", "", "Sat"];
 
   return (
-    <div className="glass-card rounded-2xl p-5 sm:p-6 w-full h-full flex flex-col transition-colors duration-300">
+    <div className={`${cardCls} rounded-2xl p-5 sm:p-6 w-full h-full flex flex-col transition-colors duration-300`}>
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
         <div className="flex items-center gap-2">
           <svg className="w-4 h-4 text-[#39B54A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
-          <h3 className="text-[14px] font-bold text-smoke">Activity</h3>
-          <span className="text-[11px] text-smoke/35">{totalInRange} solved</span>
+          <h3 className={`text-[14px] font-bold ${txt}`}>Activity</h3>
+          <span className={`text-[11px] ${txtFaint}`}>{totalInRange} solved</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-smoke/40 font-medium hidden sm:block">Year</span>
+          <span className={`text-[11px] ${txtMuted} font-medium hidden sm:block`}>Year</span>
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
-            className="bg-white/[0.04] border border-white/[0.08] text-smoke rounded-lg px-2.5 py-1.5 text-[12px] font-bold outline-none focus:border-[#0071BC] transition-colors cursor-pointer"
+            className={`${selectCls} border rounded-lg px-2.5 py-1.5 text-[12px] font-bold outline-none focus:border-[#0071BC] transition-colors cursor-pointer`}
           >
             {availableYears.map(y => (
               <option key={y} value={y} className={isDark ? "bg-[#0d1127] text-smoke" : "bg-white text-gray-900"}>{y}</option>
@@ -148,7 +158,7 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
               {monthLabels.map((m, idx) => (
                 <span
                   key={idx}
-                  className="absolute text-[10px] font-bold text-smoke/40"
+                  className={`absolute text-[10px] font-bold ${txtMuted}`}
                   style={{ left: `${(m.weekIndex / weekCount) * 100}%` }}
                 >
                   {m.name}
@@ -161,7 +171,7 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
             {/* Day labels — 7 rows that stretch to match the grid height */}
             <div className="w-[26px] shrink-0 grid" style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))", gap: 3 }}>
               {dayLabels.map((d, i) => (
-                <div key={i} className="text-[9px] font-bold text-smoke/30 flex items-center justify-end pr-1 leading-none">{d}</div>
+                <div key={i} className={`text-[9px] font-bold ${txtFaint} flex items-center justify-end pr-1 leading-none`}>{d}</div>
               ))}
             </div>
 
@@ -175,7 +185,7 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
                       title={day.outOfRange ? undefined : `${day.count} problem${day.count === 1 ? "" : "s"} on ${day.date}`}
                       className={`w-full aspect-square rounded-[3px] transition-colors ${
                         day.outOfRange ? "bg-transparent" : getStreakIntensity(day.count)
-                      } ${!day.outOfRange ? "hover:ring-1 hover:ring-white/50 cursor-crosshair" : ""}`}
+                      } ${!day.outOfRange ? `hover:ring-1 ${hoverRing} cursor-crosshair` : ""}`}
                     />
                   ))}
                 </div>
@@ -187,15 +197,15 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
 
       {/* Legend */}
       <div className="flex justify-end items-center gap-2 mt-4">
-        <span className="text-[10px] text-smoke/40 font-medium">Less</span>
+        <span className={`text-[10px] ${txtMuted} font-medium`}>Less</span>
         <div className="flex gap-1">
-          <div className="w-[10px] h-[10px] rounded-[2px] bg-white/[0.06]" />
+          <div className={`w-[10px] h-[10px] rounded-[2px] ${emptyCell}`} />
           <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]/35" />
           <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]/60" />
           <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]/80" />
           <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]" />
         </div>
-        <span className="text-[10px] text-smoke/40 font-medium">More</span>
+        <span className={`text-[10px] ${txtMuted} font-medium`}>More</span>
       </div>
     </div>
   );

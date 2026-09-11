@@ -57,7 +57,10 @@ interface MaterialItem {
 export default function StudentDashboard() {
   const { user, userProfile, userName, logout, refreshUserData } = useAuth();
   const [activeTab, setActiveTab] = useState<"overview" | "sheets" | "calendar" | "materials" | "leaderboard" | "profile">("overview");
-  const theme = "dark";
+  // ─── Dashboard theme ──────────────────────────────────────
+  // "light" = matches the public website · "dark" = premium-dark (original).
+  // This single value drives the whole dashboard (shell + subcomponents).
+  const theme = "light" as "light" | "dark";
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -95,7 +98,7 @@ export default function StudentDashboard() {
   const [stats, setStats] = useState<StudentStats | null>(null);
 
   // ─── Membership (per season; admins activate; "you keep what you joined for") ───
-  type SeasonConfig = { season: string; season_start: string | null; season_end: string | null };
+  type SeasonConfig = { season: string; season_start: string | null; season_end: string | null; registration_open?: boolean };
   const [ownedSeasons, setOwnedSeasons] = useState<string[]>([]);
   const [seasonConfig, setSeasonConfig] = useState<SeasonConfig | null>(null);
   const [membershipLoaded, setMembershipLoaded] = useState(false);
@@ -103,7 +106,7 @@ export default function StudentDashboard() {
   const fetchMembership = async (studentId: string) => {
     const [{ data: m }, { data: c }] = await Promise.all([
       supabase.from("student_memberships").select("season").eq("student_id", studentId),
-      supabase.from("site_config").select("season, season_start, season_end").eq("id", 1).maybeSingle(),
+      supabase.from("site_config").select("season, season_start, season_end, registration_open").eq("id", 1).maybeSingle(),
     ]);
     setOwnedSeasons((m || []).map((r: any) => String(r.season)));
     setSeasonConfig((c as SeasonConfig) || null);
@@ -120,15 +123,18 @@ export default function StudentDashboard() {
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
 
-  // Show the intro once per account (first login), after we know the membership state.
+  // Show the intro once per account (first login), after we know the membership
+  // state. Only for members — non-members see the "join us" panel instead of the
+  // dashboard the tour points at, so the spotlight would have nothing to target.
   useEffect(() => {
     if (!userProfile?.id || !membershipLoaded || introAutoChecked) return;
     setIntroAutoChecked(true);
+    if (ownedSeasons.length === 0) return; // not a member yet — skip the tour
     if (!userProfile.intro_seen_at) {
       setIntroStep(0);
       setIntroOpen(true);
     }
-  }, [userProfile?.id, userProfile?.intro_seen_at, membershipLoaded, introAutoChecked]);
+  }, [userProfile?.id, userProfile?.intro_seen_at, membershipLoaded, introAutoChecked, ownedSeasons.length]);
 
   const fetchBadges = async (studentId: string) => {
     const [{ data: defs }, { data: earned }, { data: st }] = await Promise.all([
@@ -221,17 +227,17 @@ export default function StudentDashboard() {
             </h1>
             <p className={`text-[14px] ${t.textMuted} mt-4 max-w-[56ch] leading-relaxed`}>
               {startsSoon && startLabel ? `The new season kicks off ${startLabel}. ` : "The season is underway. "}
-              Train with our coaches, solve real contest problems, climb the leaderboard, and earn badges along the way — from your first solved problem to ICPC.
+              Train with our coaches, solve real problems, climb the leaderboard, and earn badges along the way — growing from your first solved problem toward ECPC and beyond.
             </p>
 
             <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 { icon: "🎯", title: "Structured training", body: "Three levels that take you from your first loop to advanced algorithms." },
                 { icon: "📅", title: "Weekly sessions", body: "Lectures and upsolving sessions led by experienced coaches." },
-                { icon: "🏆", title: "Real contests", body: "Train for ICPC, ECPC, and Codeforces rated rounds." },
+                { icon: "🏆", title: "Real practice", body: "Regular practice contests that build toward ECPC and beyond." },
                 { icon: "🤝", title: "A team behind you", body: "Mentorship, feedback, and people chasing the same goals as you." },
               ].map(f => (
-                <div key={f.title} className="rounded-xl p-4 bg-white/[0.04] border border-white/[0.06]">
+                <div key={f.title} className="rounded-xl p-4 bg-onyx/[0.04] border border-onyx/[0.06]">
                   <div className="text-[24px] leading-none mb-2.5">{f.icon}</div>
                   <div className={`text-[13px] font-bold ${t.text}`}>{f.title}</div>
                   <div className={`text-[12px] ${t.textMuted} mt-1 leading-snug`}>{f.body}</div>
@@ -240,13 +246,23 @@ export default function StudentDashboard() {
             </div>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a href="/contact" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0071BC] text-white text-[13px] font-bold hover:bg-[#1a86d0] transition-colors">
-                Get in touch to join &rarr;
-              </a>
-              <button onClick={() => setActiveTab("calendar")} className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/[0.10] text-[13px] font-bold ${t.textMuted} hover:text-[#29ABE2] hover:border-[#29ABE2]/40 transition-colors`}>
+              {seasonConfig?.registration_open ? (
+                <a href="/join" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0071BC] text-white text-[13px] font-bold hover:bg-[#1a86d0] transition-colors">
+                  Register for this season &rarr;
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-onyx/[0.05] border border-onyx/[0.08] text-[13px] font-bold text-onyx/70">
+                  🔒 Registration is closed for now
+                </span>
+              )}
+              <button onClick={() => setActiveTab("calendar")} className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-onyx/[0.10] text-[13px] font-bold ${t.textMuted} hover:text-[#29ABE2] hover:border-[#29ABE2]/40 transition-colors`}>
                 See the schedule
               </button>
-              <span className={`text-[12px] ${t.textFaint}`}>Or come find us at the club — we&apos;ll get you set up.</span>
+              <span className={`text-[12px] ${t.textFaint}`}>
+                {seasonConfig?.registration_open
+                  ? "Secure your spot for the season."
+                  : "Hang tight — we’ll open registration again for the next season."}
+              </span>
             </div>
           </div>
         </div>
@@ -516,15 +532,15 @@ export default function StudentDashboard() {
 
   const getEventColor = (type: string) => {
     switch (type) {
-      case "lecture": return { bg: "bg-[#0071BC]/10", text: "text-[#29ABE2]", dot: "bg-[#29ABE2]", border: "border-[#0071BC]/20" };
+      case "lecture": return { bg: "bg-[#0071BC]/10", text: "text-[#0071BC]", dot: "bg-[#0071BC]", border: "border-[#0071BC]/20" };
       case "contest": return { bg: "bg-coral/10", text: "text-coral", dot: "bg-coral", border: "border-coral/20" };
-      case "deadline": return { bg: "bg-amber-500/10", text: "text-amber-400", dot: "bg-amber-400", border: "border-amber-500/20" };
-      default: return { bg: "bg-white/5", text: "text-smoke/50", dot: "bg-smoke/30", border: "border-white/10" };
+      case "deadline": return { bg: "bg-amber-500/10", text: "text-amber-600", dot: "bg-amber-500", border: "border-amber-500/20" };
+      default: return { bg: "bg-onyx/5", text: "text-onyx/50", dot: "bg-onyx/30", border: "border-onyx/10" };
     }
   };
 
   const getStreakIntensity = (val: number) => {
-    if (val === 0) return "bg-white/[0.04]";
+    if (val === 0) return "bg-onyx/[0.04]";
     if (val <= 1) return "bg-[#39B54A]/20";
     if (val <= 3) return "bg-[#39B54A]/40";
     if (val <= 5) return "bg-[#39B54A]/60";
@@ -598,50 +614,58 @@ export default function StudentDashboard() {
     .sort((a, b) => new Date(a.deadline!).getTime() - new Date(b.deadline!).getTime());
 
 
-  const isDark = true;
+  // Derived from the single `theme` control above — flip that to revert.
+  const isDark = theme === "dark";
 
-  // Theme-aware classes
+  // Theme-aware classes. The light branch mirrors the public site's palette:
+  // smoke #F2F0EF background, onyx text, white cards with onyx/10 borders,
+  // brand blue (#0071BC) + coral accents.
   const t = {
     // Base
-    bg: isDark ? "mesh-gradient" : "bg-[#F8F9FC]",
-    text: isDark ? "text-smoke" : "text-gray-900",
-    textMuted: isDark ? "text-smoke/60" : "text-gray-500",
-    textFaint: isDark ? "text-smoke/40" : "text-gray-400",
-    // Header
-    header: isDark ? "glass border-b border-white/[0.06]" : "bg-white/80 backdrop-blur-xl border-b border-gray-200/60",
-    headerGlow: isDark ? "after:absolute after:bottom-0 after:left-0 after:right-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[#29ABE2]/30 after:to-transparent" : "",
+    bg: isDark ? "mesh-gradient" : "bg-[#F2F0EF]",
+    text: isDark ? "text-smoke" : "text-onyx",
+    textMuted: isDark ? "text-smoke/60" : "text-onyx/60",
+    textFaint: isDark ? "text-smoke/40" : "text-onyx/45",
+    // Header — light, blends into the light dashboard body
+    header: isDark ? "glass border-b border-white/[0.06]" : "bg-[#F2F0EF]/85 backdrop-blur-xl border-b border-onyx/10",
+    headerGlow: "",
     // Nav
-    navActive: isDark ? "bg-[#0071BC] text-white shadow-lg shadow-[#0071BC]/25" : "bg-[#0071BC] text-white shadow-md shadow-[#0071BC]/20",
-    navInactive: isDark ? "text-smoke/35 hover:text-smoke/70 hover:bg-white/[0.04]" : "text-gray-500 hover:text-gray-800 hover:bg-gray-100",
+    navActive: isDark ? "bg-[#0071BC] text-white shadow-lg shadow-[#0071BC]/25" : "bg-[#0071BC] text-white shadow-sm shadow-[#0071BC]/20",
+    navInactive: isDark ? "text-smoke/35 hover:text-smoke/70 hover:bg-onyx/[0.04]" : "text-onyx/50 hover:text-onyx hover:bg-onyx/[0.05]",
     // Cards
-    card: isDark ? "glass-card" : "bg-white border border-gray-200/60 shadow-sm",
-    cardHover: isDark ? "hover:bg-white/[0.03]" : "hover:shadow-md hover:border-gray-300/60",
+    card: isDark ? "glass-card" : "bg-white border border-onyx/10 shadow-sm",
+    cardHover: isDark ? "hover:bg-onyx/[0.03]" : "hover:shadow-md hover:border-onyx/20",
     // Stat cards
-    statBlue: isDark ? "stat-card-blue" : "bg-white border border-blue-100 shadow-sm",
-    statGreen: isDark ? "stat-card-green" : "bg-white border border-green-100 shadow-sm",
-    statOrange: isDark ? "stat-card-orange" : "bg-white border border-orange-100 shadow-sm",
-    statRed: isDark ? "stat-card-red" : "bg-white border border-red-100 shadow-sm",
-    // Hero
+    statBlue: isDark ? "stat-card-blue" : "bg-white border border-[#0071BC]/20 shadow-sm",
+    statGreen: isDark ? "stat-card-green" : "bg-white border border-[#39B54A]/25 shadow-sm",
+    statOrange: isDark ? "stat-card-orange" : "bg-white border border-[#F7931E]/25 shadow-sm",
+    statRed: isDark ? "stat-card-red" : "bg-white border border-[#F85858]/25 shadow-sm",
+    // Hero — a dark brand band, on-brand with the public site's indigo hero
     hero: isDark
       ? "bg-gradient-to-br from-[#0071BC] via-[#2E3192] to-indigo"
-      : "bg-gradient-to-br from-[#0071BC] via-[#2E3192] to-[#1a1f5e]",
+      : "bg-gradient-to-br from-[#0071BC] via-[#2E3192] to-indigo",
     // Inputs
     input: isDark
-      ? "bg-white/[0.04] border-white/[0.06] text-smoke placeholder:text-smoke/40 focus:border-[#29ABE2]/40"
-      : "bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-[#0071BC]/40",
+      ? "bg-onyx/[0.04] border-onyx/[0.06] text-smoke placeholder:text-smoke/40 focus:border-[#29ABE2]/40"
+      : "bg-white border-onyx/15 text-onyx placeholder:text-onyx/40 focus:border-[#0071BC]/50",
     // Dropdown
-    dropdown: isDark ? "glass-card shadow-[0_10px_40px_rgba(0,0,0,0.5)]" : "bg-white border border-gray-200 shadow-xl",
-    dropdownItem: isDark ? "text-smoke/90 hover:bg-white/[0.04]" : "text-gray-700 hover:bg-gray-50",
-    dropdownDivider: isDark ? "bg-white/[0.05]" : "bg-gray-100",
+    dropdown: isDark ? "glass-card shadow-[0_10px_40px_rgba(0,0,0,0.5)]" : "bg-white border border-onyx/10 shadow-xl",
+    dropdownItem: isDark ? "text-smoke/90 hover:bg-onyx/[0.04]" : "text-onyx/80 hover:bg-onyx/[0.04]",
+    dropdownDivider: isDark ? "bg-onyx/[0.05]" : "bg-onyx/10",
     // Modal overlay
-    overlay: isDark ? "bg-black/60" : "bg-black/30",
+    overlay: isDark ? "bg-black/60" : "bg-onyx/30",
     // Progress bar bg
-    progressBg: isDark ? "bg-white/[0.06]" : "bg-gray-100",
+    progressBg: isDark ? "bg-onyx/[0.06]" : "bg-onyx/[0.08]",
     // Table
-    tableBorder: isDark ? "border-white/[0.06]" : "border-gray-100",
-    tableRowHover: isDark ? "hover:bg-white/[0.02]" : "hover:bg-gray-50/80",
-    tableRowAlt: isDark ? "divide-white/[0.02]" : "divide-gray-50",
+    tableBorder: isDark ? "border-onyx/[0.06]" : "border-onyx/10",
+    tableRowHover: isDark ? "hover:bg-onyx/[0.02]" : "hover:bg-onyx/[0.03]",
+    tableRowAlt: isDark ? "divide-onyx/[0.02]" : "divide-onyx/[0.06]",
   };
+
+  // SVG progress-ring colors (inline SVG can't use Tailwind classes).
+  const ringTrack = isDark ? "rgba(255,255,255,0.08)" : "rgba(11,12,11,0.10)";
+  const ringText = isDark ? "#F2F0EF" : "#0B0C0B";
+  const ringSub = isDark ? "rgba(242,240,239,0.45)" : "rgba(11,12,11,0.50)";
 
   // ─── Onboarding helpers ───
   const finishIntro = async () => {
@@ -753,7 +777,7 @@ export default function StudentDashboard() {
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
           <div className="flex items-center gap-4 sm:gap-8">
             <div className="flex items-center shrink-0">
-              <img src="/Students.png" alt="CPCLUB Student" className="h-12 sm:h-16 w-auto max-w-[200px] sm:max-w-[320px] object-contain" />
+              <img src="/cpclub-students.png" alt="CPCLUB Students" className="h-10 sm:h-12 w-auto max-w-[200px] sm:max-w-[280px] object-contain" />
             </div>
 
             <nav className="hidden md:flex items-center gap-1">
@@ -775,24 +799,24 @@ export default function StudentDashboard() {
 
           <div className="flex items-center gap-3">
             <div className="hidden xl:flex items-center gap-1">
-              <a href={userProfile.codeforces_handle ? `https://codeforces.com/profile/${userProfile.codeforces_handle}` : "https://codeforces.com"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/45 hover:text-[#29ABE2] hover:bg-[#0071BC]/10 transition-all flex items-center gap-1" title="Codeforces">
+              <a href={userProfile.codeforces_handle ? `https://codeforces.com/profile/${userProfile.codeforces_handle}` : "https://codeforces.com"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-onyx/50 hover:text-[#29ABE2] hover:bg-[#0071BC]/10 transition-all flex items-center gap-1" title="Codeforces">
                 <span className="text-[#29ABE2]/40">CF</span>
               </a>
-              <a href={userProfile.vjudge_handle ? `https://vjudge.net/user/${userProfile.vjudge_handle}` : "https://vjudge.net"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/45 hover:text-[#39B54A] hover:bg-[#39B54A]/10 transition-all flex items-center gap-1" title="VJudge">
+              <a href={userProfile.vjudge_handle ? `https://vjudge.net/user/${userProfile.vjudge_handle}` : "https://vjudge.net"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-onyx/50 hover:text-[#39B54A] hover:bg-[#39B54A]/10 transition-all flex items-center gap-1" title="VJudge">
                 <span className="text-[#39B54A]/40">VJ</span>
               </a>
-              <a href={userProfile.atcoder_handle ? `https://atcoder.jp/users/${userProfile.atcoder_handle}` : "https://atcoder.jp"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/45 hover:text-[#F7931E] hover:bg-[#F7931E]/10 transition-all flex items-center gap-1" title="AtCoder">
+              <a href={userProfile.atcoder_handle ? `https://atcoder.jp/users/${userProfile.atcoder_handle}` : "https://atcoder.jp"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-onyx/50 hover:text-[#F7931E] hover:bg-[#F7931E]/10 transition-all flex items-center gap-1" title="AtCoder">
                 <span className="text-[#F7931E]/40">AC</span>
               </a>
             </div>
 
-            <div className="w-px h-6 bg-white/[0.06] hidden xl:block" />
+            <div className="w-px h-6 bg-onyx/[0.06] hidden xl:block" />
 
             <div className="relative">
               <button
                 data-tour="profile-menu"
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                className="flex items-center gap-2.5 hover:bg-white/[0.04] rounded-lg px-2 py-1.5 transition-all"
+                className="flex items-center gap-2.5 hover:bg-onyx/[0.04] rounded-lg px-2 py-1.5 transition-all"
               >
                 <div className={`w-10 h-10 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center font-bold text-[14px] shadow-md shadow-[#0071BC]/25 ring-2 ${isDark ? "ring-[#0d1127]" : "ring-white"} overflow-hidden`}>
                   {userProfile?.photo_url ? (
@@ -829,13 +853,15 @@ export default function StudentDashboard() {
                       <span className="flex-1">Badges</span>
                       {(() => { const n = earnedBadges.filter(b => b.student_id === String(userProfile?.id)).length; return n > 0 ? <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#29ABE2]/15 text-[#29ABE2]">{n}</span> : null; })()}
                     </button>
-                    <button
-                      onClick={() => { setIntroStep(0); setIntroOpen(true); setProfileDropdownOpen(false); }}
-                      className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                      Show intro
-                    </button>
+                    {!showJoin && (
+                      <button
+                        onClick={() => { setIntroStep(0); setIntroOpen(true); setProfileDropdownOpen(false); }}
+                        className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        Show intro
+                      </button>
+                    )}
                     <button
                       onClick={() => { setShowSettings(true); setProfileDropdownOpen(false); }}
                       className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
@@ -859,7 +885,7 @@ export default function StudentDashboard() {
         </div>
 
         {/* Mobile nav */}
-        <div className={`md:hidden border-t ${isDark ? "border-white/[0.04]" : "border-gray-200/60"} px-2 py-1.5 flex gap-1 overflow-x-auto`}>
+        <div className={`md:hidden border-t ${isDark ? "border-onyx/[0.04]" : "border-gray-200/60"} px-2 py-1.5 flex gap-1 overflow-x-auto`}>
           {navItems.map((tab) => (
             <button
               key={tab.id}
@@ -878,6 +904,12 @@ export default function StudentDashboard() {
       {/* ─── Main Content ─── */}
       <main className="relative z-[1] flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 overflow-y-auto dashboard-area">
 
+      {!membershipLoaded ? (
+        <div className="h-full w-full flex items-center justify-center py-24">
+          <div className="w-10 h-10 rounded-full border-4 border-[#0071BC]/20 border-t-[#0071BC] animate-spin" />
+        </div>
+      ) : (
+        <>
         {/* ════════════════════ CALENDAR TAB ════════════════════ */}
         {activeTab === "calendar" && (
           <div className="h-full w-full flex flex-col">
@@ -920,8 +952,8 @@ export default function StudentDashboard() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {checklist.map(item => (
-                    <div key={item.id} className={`flex items-center gap-3 p-3 rounded-xl border ${item.done ? "bg-[#39B54A]/[0.06] border-[#39B54A]/25" : "bg-white/[0.03] border-white/[0.06]"}`}>
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[13px] font-black ${item.done ? "bg-[#39B54A] text-white" : "bg-white/[0.06] text-smoke/30"}`}>
+                    <div key={item.id} className={`flex items-center gap-3 p-3 rounded-xl border ${item.done ? "bg-[#39B54A]/[0.06] border-[#39B54A]/25" : "bg-onyx/[0.03] border-onyx/[0.06]"}`}>
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[13px] font-black ${item.done ? "bg-[#39B54A] text-white" : "bg-onyx/[0.06] text-onyx/30"}`}>
                         {item.done ? "✓" : ""}
                       </div>
                       <div className={`flex-1 min-w-0 text-[13px] font-bold ${item.done ? `${t.textMuted} line-through` : t.text}`}>{item.label}</div>
@@ -956,7 +988,7 @@ export default function StudentDashboard() {
                       {tier ? (
                         <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md" style={{ backgroundColor: `${tier.color}26`, color: tier.color }}>{tier.name}</span>
                       ) : (
-                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white/[0.06] ${t.textMuted}`}>Unrated</span>
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-onyx/[0.06] ${t.textMuted}`}>Unrated</span>
                       )}
                       {stats ? (
                         <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${t.textMuted}`}>
@@ -978,14 +1010,14 @@ export default function StudentDashboard() {
                 </div>
 
                 {/* Rating ring */}
-                <div data-tour="rating" className="flex items-center gap-4 lg:px-6 lg:border-x border-white/[0.06]">
+                <div data-tour="rating" className="flex items-center gap-4 lg:px-6 lg:border-x border-onyx/[0.06]">
                   <svg width="84" height="84" viewBox="0 0 84 84" className="shrink-0" role="img" aria-label={`Rating ${cfRating || "unrated"}`}>
-                    <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
+                    <circle cx="42" cy="42" r="34" fill="none" stroke={ringTrack} strokeWidth="8" />
                     <circle cx="42" cy="42" r="34" fill="none" stroke={tier ? tier.color : "#6B7280"} strokeWidth="8" strokeLinecap="round"
                       strokeDasharray="213.6" strokeDashoffset={213.6 * (1 - tierProgress)} transform="rotate(-90 42 42)"
                       style={{ transition: "stroke-dashoffset 1s ease-out" }} />
-                    <text x="42" y="40" textAnchor="middle" fill="#F2F0EF" fontSize="18" fontWeight="800" fontFamily="inherit">{cfRating > 0 ? cfRating : "—"}</text>
-                    <text x="42" y="55" textAnchor="middle" fill="rgba(242,240,239,0.45)" fontSize="9" fontFamily="inherit">rating</text>
+                    <text x="42" y="40" textAnchor="middle" fill={ringText} fontSize="18" fontWeight="800" fontFamily="inherit">{cfRating > 0 ? cfRating : "—"}</text>
+                    <text x="42" y="55" textAnchor="middle" fill={ringSub} fontSize="9" fontFamily="inherit">rating</text>
                   </svg>
                   <div>
                     <div className={`text-[11px] ${t.textMuted}`}>Next rank</div>
@@ -1061,9 +1093,9 @@ export default function StudentDashboard() {
               {/* Season progress */}
               <div className={`${t.card} rounded-2xl p-5 flex items-center gap-4`}>
                 <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0">
-                  <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+                  <circle cx="24" cy="24" r="19" fill="none" stroke={ringTrack} strokeWidth="6" />
                   <circle cx="24" cy="24" r="19" fill="none" stroke="#39B54A" strokeWidth="6" strokeLinecap="round" strokeDasharray="119.4" strokeDashoffset={119.4 * (1 - (totalProblems > 0 ? Math.min(1, totalSolved / totalProblems) : 0))} transform="rotate(-90 24 24)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
-                  <text x="24" y="28" textAnchor="middle" fill="#F2F0EF" fontSize="11" fontWeight="800" fontFamily="inherit">{totalProblems > 0 ? Math.min(100, Math.round((totalSolved / totalProblems) * 100)) : 0}%</text>
+                  <text x="24" y="28" textAnchor="middle" fill={ringText} fontSize="11" fontWeight="800" fontFamily="inherit">{totalProblems > 0 ? Math.min(100, Math.round((totalSolved / totalProblems) * 100)) : 0}%</text>
                 </svg>
                 <div className="min-w-0">
                   <div className={`text-[11px] ${t.textMuted}`}>Season progress</div>
@@ -1092,13 +1124,13 @@ export default function StudentDashboard() {
                 <div className="space-y-2 flex-1 overflow-y-auto custom-scrollbar pr-1">
                   {announcements.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full min-h-[160px] text-center">
-                      <div className="w-10 h-10 rounded-full bg-white/[0.04] flex items-center justify-center mb-2">
+                      <div className="w-10 h-10 rounded-full bg-onyx/[0.04] flex items-center justify-center mb-2">
                         <svg className={`w-5 h-5 ${t.textFaint}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                       </div>
                       <p className={`text-[12px] ${t.textFaint}`}>No announcements yet</p>
                     </div>
                   ) : announcements.slice(0, 6).map((ann) => (
-                    <div key={ann.id} className="group p-3 rounded-xl bg-white/[0.03] border border-white/[0.05] hover:border-[#0071BC]/30 transition-colors cursor-pointer">
+                    <div key={ann.id} className="group p-3 rounded-xl bg-onyx/[0.03] border border-onyx/[0.05] hover:border-[#0071BC]/30 transition-colors cursor-pointer">
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <h4 className={`text-[12px] font-bold truncate ${t.text} group-hover:text-[#29ABE2] transition-colors`}>{ann.title}</h4>
                         <span className={`text-[10px] ${t.textFaint} shrink-0`}>{ann.created_at ? getTimeAgo(ann.created_at) : ""}</span>
@@ -1134,11 +1166,11 @@ export default function StudentDashboard() {
                       const color = pct === 100 ? "#39B54A" : pct >= 50 ? "#F7931E" : "#29ABE2";
                       return (
                         <button key={sheet.id} onClick={() => window.open(sheet.link, "_blank", "noopener,noreferrer")}
-                          className="flex items-center gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.05] hover:border-[#0071BC]/40 hover:bg-white/[0.05] transition-all text-left">
+                          className="flex items-center gap-3 p-3.5 rounded-xl bg-onyx/[0.03] border border-onyx/[0.05] hover:border-[#0071BC]/40 hover:bg-onyx/[0.05] transition-all text-left">
                           <svg width="52" height="52" viewBox="0 0 52 52" className="shrink-0">
-                            <circle cx="26" cy="26" r="21" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+                            <circle cx="26" cy="26" r="21" fill="none" stroke={ringTrack} strokeWidth="6" />
                             <circle cx="26" cy="26" r="21" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray="131.9" strokeDashoffset={131.9 * (1 - pct / 100)} transform="rotate(-90 26 26)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
-                            <text x="26" y="30" textAnchor="middle" fill="#F2F0EF" fontSize="11" fontWeight="800" fontFamily="inherit">{pct}%</text>
+                            <text x="26" y="30" textAnchor="middle" fill={ringText} fontSize="11" fontWeight="800" fontFamily="inherit">{pct}%</text>
                           </svg>
                           <div className="min-w-0">
                             <div className={`text-[13px] font-bold ${t.text} truncate`}>{sheet.name}</div>
@@ -1176,8 +1208,8 @@ export default function StudentDashboard() {
                     );
                     return allEvents.map((ev) => {
                       let c = getEventColor(ev.type);
-                      if (ev.type === "codeforces") c = { bg: "bg-[#1f8acb]/10", border: "border-[#1f8acb]/20", dot: "bg-[#1f8acb]", text: "text-[#5CC4EE]" };
-                      if (ev.type === "atcoder") c = { bg: "bg-white/[0.04]", border: "border-white/[0.08]", dot: "bg-white", text: "text-white" };
+                      if (ev.type === "codeforces") c = { bg: "bg-[#1f8acb]/10", border: "border-[#1f8acb]/20", dot: "bg-[#1f8acb]", text: "text-[#1f8acb]" };
+                      if (ev.type === "atcoder") c = { bg: "bg-onyx/[0.05]", border: "border-onyx/[0.10]", dot: "bg-onyx/60", text: "text-onyx" };
                       return (
                         <div key={ev.id} className={`flex items-center gap-3 p-3 rounded-xl ${c.bg} border ${c.border}`}>
                           <div className={`w-2 h-2 rounded-full ${c.dot} shrink-0`} />
@@ -1227,7 +1259,7 @@ export default function StudentDashboard() {
               </div>
               <div className={`${t.card} rounded-2xl p-4 sm:p-5 flex items-center gap-3`}>
                 <svg width="44" height="44" viewBox="0 0 44 44" className="shrink-0">
-                  <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
+                  <circle cx="22" cy="22" r="17" fill="none" stroke={ringTrack} strokeWidth="5" />
                   <circle cx="22" cy="22" r="17" fill="none" stroke="#39B54A" strokeWidth="5" strokeLinecap="round" strokeDasharray="106.8" strokeDashoffset={106.8 * (1 - (totalProblems > 0 ? Math.min(1, totalSolved / totalProblems) : 0))} transform="rotate(-90 22 22)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
                 </svg>
                 <div>
@@ -1240,7 +1272,7 @@ export default function StudentDashboard() {
             {/* Sheet cards */}
             {sheets.length === 0 ? (
               <div className={`${t.card} rounded-2xl py-16 text-center`}>
-                <div className="w-12 h-12 rounded-full bg-white/[0.04] flex items-center justify-center mx-auto mb-3">
+                <div className="w-12 h-12 rounded-full bg-onyx/[0.04] flex items-center justify-center mx-auto mb-3">
                   <svg className={`w-6 h-6 ${t.textFaint}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                 </div>
                 <p className={`text-[14px] font-bold ${t.text}`}>No sheets yet</p>
@@ -1260,12 +1292,12 @@ export default function StudentDashboard() {
                     <div key={sheet.id} className={`${t.card} rounded-2xl p-5 flex flex-col ${t.cardHover} transition-all duration-200 hover:-translate-y-0.5`}>
                       <div className="flex items-start gap-4">
                         <svg width="56" height="56" viewBox="0 0 56 56" className="shrink-0">
-                          <circle cx="28" cy="28" r="22" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+                          <circle cx="28" cy="28" r="22" fill="none" stroke={ringTrack} strokeWidth="6" />
                           <circle cx="28" cy="28" r="22" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray="138.2" strokeDashoffset={138.2 * (1 - pct / 100)} transform="rotate(-90 28 28)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
                           {isComplete ? (
                             <path d="M19 28l6 6 12-12" fill="none" stroke="#39B54A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                           ) : (
-                            <text x="28" y="32" textAnchor="middle" fill="#F2F0EF" fontSize="12" fontWeight="800" fontFamily="inherit">{pct}%</text>
+                            <text x="28" y="32" textAnchor="middle" fill={ringText} fontSize="12" fontWeight="800" fontFamily="inherit">{pct}%</text>
                           )}
                         </svg>
                         <div className="flex-1 min-w-0">
@@ -1291,7 +1323,7 @@ export default function StudentDashboard() {
                       </div>
                       <button
                         onClick={() => window.open(sheet.link, "_blank", "noopener,noreferrer")}
-                        className={`mt-4 w-full py-2 rounded-xl text-[12px] font-bold border border-white/[0.08] ${t.textMuted} hover:text-[#29ABE2] hover:border-[#0071BC]/40 hover:bg-[#0071BC]/[0.06] transition-colors`}
+                        className={`mt-4 w-full py-2 rounded-xl text-[12px] font-bold border border-onyx/[0.08] ${t.textMuted} hover:text-[#29ABE2] hover:border-[#0071BC]/40 hover:bg-[#0071BC]/[0.06] transition-colors`}
                       >
                         Open sheet &rarr;
                       </button>
@@ -1334,7 +1366,7 @@ export default function StudentDashboard() {
                         className={`${t.card} rounded-2xl p-4 sm:p-5 flex flex-col items-center text-center ${place === 1 ? "sm:pb-7" : ""} ${isMe ? "ring-1 ring-[#0071BC]/50" : ""}`}
                       >
                         <div className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-black mb-3" style={{ backgroundColor: `${accent}26`, color: accent }}>{place}</div>
-                        <div className={`${place === 1 ? "w-16 h-16 sm:w-20 sm:h-20" : "w-14 h-14 sm:w-16 sm:h-16"} rounded-full overflow-hidden bg-gradient-to-br from-[#0071BC]/30 to-[#29ABE2]/30 flex items-center justify-center font-black text-xl text-smoke`} style={{ border: `2px solid ${accent}` }}>
+                        <div className={`${place === 1 ? "w-16 h-16 sm:w-20 sm:h-20" : "w-14 h-14 sm:w-16 sm:h-16"} rounded-full overflow-hidden bg-gradient-to-br from-[#0071BC]/30 to-[#29ABE2]/30 flex items-center justify-center font-black text-xl text-onyx`} style={{ border: `2px solid ${accent}` }}>
                           {entry.photo_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={entry.photo_url} alt={entry.name} className="w-full h-full object-cover" />
@@ -1349,14 +1381,14 @@ export default function StudentDashboard() {
                             <span
                               key={b.id}
                               title={b.name}
-                              className="w-8 h-8 rounded-full flex items-center justify-center text-[16px] leading-none bg-white/[0.06] ring-1 ring-white/[0.12]"
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-[16px] leading-none bg-onyx/[0.06] ring-1 ring-onyx/[0.12]"
                               style={{ boxShadow: `0 0 0 2px ${accent}40, 0 4px 10px -4px ${accent}66` }}
                             >
                               {b.icon}
                             </span>
                           ))}
                         </div>
-                        <div className="text-[15px] font-mono font-bold mt-0.5" style={{ color: tr ? tr.color : "rgba(242,240,239,0.35)" }}>{entry.points || "Unrated"}</div>
+                        <div className="text-[15px] font-mono font-bold mt-0.5" style={{ color: tr ? tr.color : (isDark ? "rgba(242,240,239,0.35)" : "rgba(11,12,11,0.45)") }}>{entry.points || "Unrated"}</div>
                         {tr && <div className="text-[10px] font-bold mt-0.5" style={{ color: tr.color }}>{tr.name}</div>}
                       </div>
                     );
@@ -1388,7 +1420,7 @@ export default function StudentDashboard() {
                               </td>
                               <td className="px-5 py-3.5">
                                 <div className="flex items-center gap-3">
-                                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0 ${isMe ? "bg-[#0071BC]/25 text-[#29ABE2]" : "bg-white/[0.06] text-smoke/60"}`}>
+                                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0 ${isMe ? "bg-[#0071BC]/20 text-[#0071BC]" : "bg-onyx/[0.06] text-onyx/60"}`}>
                                     {student.photo_url ? (
                                       // eslint-disable-next-line @next/next/no-img-element
                                       <img src={student.photo_url} alt={student.name} className="w-full h-full object-cover" />
@@ -1413,7 +1445,7 @@ export default function StudentDashboard() {
                                 )}
                               </td>
                               <td className="px-5 py-3.5 text-right">
-                                <span className="text-[13px] font-mono font-bold" style={{ color: tr ? tr.color : "rgba(242,240,239,0.25)" }}>{student.points || "—"}</span>
+                                <span className="text-[13px] font-mono font-bold" style={{ color: tr ? tr.color : (isDark ? "rgba(242,240,239,0.25)" : "rgba(11,12,11,0.40)") }}>{student.points || "—"}</span>
                               </td>
                             </tr>
                           );
@@ -1479,7 +1511,7 @@ export default function StudentDashboard() {
                             const slot = mine?.showcase_order ?? null;
                             const showcaseFull = slot == null && myShowcased().length >= MAX_SHOWCASE;
                             return (
-                              <div key={d.id} title={d.description} className="relative rounded-xl p-5 border bg-white/[0.05] border-[#29ABE2]/40 text-center">
+                              <div key={d.id} title={d.description} className="relative rounded-xl p-5 border bg-onyx/[0.05] border-[#29ABE2]/40 text-center">
                                 <div className="text-[38px] leading-none">{d.icon}</div>
                                 <div className={`text-[14px] font-bold mt-2.5 truncate ${t.text}`}>{d.name}</div>
                                 <div className={`text-[12px] ${t.textMuted} mt-1 line-clamp-2 leading-snug`}>{d.description}</div>
@@ -1496,8 +1528,8 @@ export default function StudentDashboard() {
                                     slot != null
                                       ? "bg-[#F7931E]/20 text-[#F7931E] hover:bg-[#F7931E]/30"
                                       : showcaseFull
-                                        ? "bg-white/[0.04] text-smoke/25 cursor-not-allowed"
-                                        : "bg-white/[0.06] text-smoke/60 hover:bg-[#F7931E]/15 hover:text-[#F7931E]"
+                                        ? "bg-onyx/[0.04] text-onyx/30 cursor-not-allowed"
+                                        : "bg-onyx/[0.06] text-onyx/60 hover:bg-[#F7931E]/15 hover:text-[#F7931E]"
                                   }`}
                                 >
                                   {slot != null ? `★ ${slot}` : "☆"}
@@ -1518,7 +1550,7 @@ export default function StudentDashboard() {
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                           {lockedDefs.map((d) => (
-                            <div key={d.id} title={d.description} className="rounded-xl p-5 border bg-white/[0.02] border-white/[0.05] opacity-45 text-center">
+                            <div key={d.id} title={d.description} className="rounded-xl p-5 border bg-onyx/[0.02] border-onyx/[0.05] opacity-45 text-center">
                               <div className="text-[36px] leading-none grayscale">{d.icon}</div>
                               <div className={`text-[14px] font-bold mt-2.5 truncate ${t.text}`}>{d.name}</div>
                               <div className={`text-[12px] ${t.textMuted} mt-1 line-clamp-2 leading-snug`}>{d.description}</div>
@@ -1537,6 +1569,8 @@ export default function StudentDashboard() {
             )}
           </div>
         )}
+        </>
+      )}
 
       </main>
 
@@ -1558,7 +1592,7 @@ export default function StudentDashboard() {
                 />
                 {verifyMsg && <p className="text-[12px] text-coral mt-2">{verifyMsg}</p>}
                 <div className="mt-5 flex gap-2 justify-end">
-                  <button onClick={() => setVerifyPlatform(null)} className={`px-4 py-2 rounded-xl text-[13px] font-bold ${t.textMuted} hover:text-smoke`}>Cancel</button>
+                  <button onClick={() => setVerifyPlatform(null)} className={`px-4 py-2 rounded-xl text-[13px] font-bold ${t.textMuted} hover:text-onyx`}>Cancel</button>
                   <button onClick={startVerify} disabled={verifyBusy || !verifyHandle.trim()} className="px-4 py-2 rounded-xl text-[13px] font-bold bg-[#0071BC] text-white hover:bg-[#1a86d0] disabled:opacity-50 transition-colors">
                     {verifyBusy ? "Checking..." : "Continue"}
                   </button>
@@ -1580,7 +1614,7 @@ export default function StudentDashboard() {
                 </ol>
                 {verifyMsg && <p className={`text-[12px] mt-3 font-bold ${verifyMsg.startsWith("Verified") ? "text-[#39B54A]" : "text-coral"}`}>{verifyMsg}</p>}
                 <div className="mt-5 flex gap-2 justify-end">
-                  <button onClick={() => { setVerifyChallenge(null); setVerifyMsg(null); }} className={`px-4 py-2 rounded-xl text-[13px] font-bold ${t.textMuted} hover:text-smoke`}>Back</button>
+                  <button onClick={() => { setVerifyChallenge(null); setVerifyMsg(null); }} className={`px-4 py-2 rounded-xl text-[13px] font-bold ${t.textMuted} hover:text-onyx`}>Back</button>
                   <button onClick={checkVerify} disabled={verifyBusy} className="px-4 py-2 rounded-xl text-[13px] font-bold bg-[#39B54A] text-white hover:bg-[#2fa23f] disabled:opacity-50 transition-colors">
                     {verifyBusy ? "Checking..." : "Check now"}
                   </button>

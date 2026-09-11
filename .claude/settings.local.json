@@ -64,7 +64,20 @@
       "Bash(git check-ignore *)",
       "Bash(git grep *)",
       "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__get_advisors",
-      "Bash(node -e \"const c=require\\('./next.config.js'\\); console.log\\('removeConsole \\(prod\\):', JSON.stringify\\(c.compiler.removeConsole\\)\\); console.log\\('config loads OK'\\);\")"
+      "Bash(node -e \"const c=require\\('./next.config.js'\\); console.log\\('removeConsole \\(prod\\):', JSON.stringify\\(c.compiler.removeConsole\\)\\); console.log\\('config loads OK'\\);\")",
+      "mcp__claude-in-chrome__list_connected_browsers",
+      "mcp__claude-in-chrome__tabs_context_mcp",
+      "mcp__claude-in-chrome__navigate",
+      "mcp__claude-in-chrome__computer",
+      "mcp__claude-in-chrome__read_page",
+      "mcp__claude-in-chrome__tabs_close_mcp",
+      "mcp__claude-in-chrome__browser_batch",
+      "Bash(node -e \"const b=require\\('fs'\\).readFileSync\\('C:/Users/hanyo/Downloads/CPCLUB/2.png'\\);console.log\\('2.png',b.length,'bytes',b.readUInt32BE\\(16\\)+'x'+b.readUInt32BE\\(20\\)\\);\")",
+      "Bash(cd \"C:/Users/hanyo/Desktop/CPClub Website\" && cp \"C:/Users/hanyo/Downloads/CPCLUB/2.png\" public/cpclub-students.png && ls -la public/cpclub-students.png && echo copied)",
+      "mcp__claude-in-chrome__read_network_requests",
+      "WebFetch(domain:docs.google.com)",
+      "mcp__e3de507a-37df-4026-a419-945671b29b7e__get_file_metadata",
+      "mcp__e3de507a-37df-4026-a419-945671b29b7e__search_files"
     ]
   }
 }

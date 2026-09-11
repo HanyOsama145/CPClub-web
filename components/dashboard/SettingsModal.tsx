@@ -146,19 +146,19 @@ export default function SettingsModal({ onClose }: Props) {
     <>
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60]" onClick={onClose} />
       <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-        <div className="w-full max-w-[800px] h-[600px] flex overflow-hidden glass-card rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] animate-scale-in">
+        <div className="w-full max-w-[800px] h-[600px] flex overflow-hidden bg-white border border-onyx/10 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.5)] animate-scale-in">
           
           {/* Sidebar */}
-          <div className="w-64 bg-black/20 border-r border-white/5 flex flex-col">
-            <div className="p-6 pb-2 border-b border-white/5">
-              <h2 className="text-lg font-bold text-white">Settings</h2>
-              <p className="text-xs text-smoke/50 mt-1">{userProfile?.email ? String(userProfile.email) : ""}</p>
+          <div className="w-64 bg-onyx/[0.03] border-r border-onyx/10 flex flex-col">
+            <div className="p-6 pb-2 border-b border-onyx/10">
+              <h2 className="text-lg font-bold text-onyx">Settings</h2>
+              <p className="text-xs text-onyx/60 mt-1">{userProfile?.email ? String(userProfile.email) : ""}</p>
             </div>
             
             <div className="flex-1 p-3 space-y-1">
               <button 
                 onClick={() => setActiveTab("profile")}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all ${activeTab === 'profile' ? 'bg-[#0071BC] text-white shadow-lg' : 'text-smoke/60 hover:text-white hover:bg-white/5'}`}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all ${activeTab === 'profile' ? 'bg-[#0071BC] text-white shadow-lg' : 'text-onyx/60 hover:text-onyx hover:bg-onyx/5'}`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                 General Profile
@@ -166,7 +166,7 @@ export default function SettingsModal({ onClose }: Props) {
               
               <button 
                 onClick={() => setActiveTab("handles")}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all ${activeTab === 'handles' ? 'bg-[#0071BC] text-white shadow-lg' : 'text-smoke/60 hover:text-white hover:bg-white/5'}`}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all ${activeTab === 'handles' ? 'bg-[#0071BC] text-white shadow-lg' : 'text-onyx/60 hover:text-onyx hover:bg-onyx/5'}`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
                 Linked Accounts
@@ -174,7 +174,7 @@ export default function SettingsModal({ onClose }: Props) {
               
               <button 
                 onClick={() => setActiveTab("security")}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all ${activeTab === 'security' ? 'bg-[#0071BC] text-white shadow-lg' : 'text-smoke/60 hover:text-white hover:bg-white/5'}`}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold transition-all ${activeTab === 'security' ? 'bg-[#0071BC] text-white shadow-lg' : 'text-onyx/60 hover:text-onyx hover:bg-onyx/5'}`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                 Security & Preferences
@@ -184,7 +184,7 @@ export default function SettingsModal({ onClose }: Props) {
 
           {/* Content Area */}
           <div className="flex-1 flex flex-col relative bg-white/[0.01]">
-            <button onClick={onClose} className="absolute top-4 right-4 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors z-10">
+            <button onClick={onClose} className="absolute top-4 right-4 p-2 rounded-lg bg-onyx/5 hover:bg-onyx/10 text-onyx/50 hover:text-onyx transition-colors z-10">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
 
@@ -193,26 +193,26 @@ export default function SettingsModal({ onClose }: Props) {
               {activeTab === "profile" && (
                 <div className="animate-fade-in space-y-6 max-w-md">
                   <div>
-                    <h3 className="text-xl font-bold text-white mb-1">General Profile</h3>
-                    <p className="text-sm text-smoke/50 mb-6">Update your personal information.</p>
+                    <h3 className="text-xl font-bold text-onyx mb-1">General Profile</h3>
+                    <p className="text-sm text-onyx/60 mb-6">Update your personal information.</p>
                   </div>
                   
                   <div className="space-y-6">
                     <div>
-                      <label className="block text-[11px] font-bold text-smoke/40 uppercase tracking-wider mb-3">Profile Picture</label>
+                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-3">Profile Picture</label>
                       <div className="flex items-center gap-4">
-                        <div className="w-16 h-16 rounded-full overflow-hidden bg-white/5 border border-white/10 flex-shrink-0 flex items-center justify-center">
+                        <div className="w-16 h-16 rounded-full overflow-hidden bg-onyx/5 border border-onyx/15 flex-shrink-0 flex items-center justify-center">
                           {uploadingPhoto ? (
                             <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
                           ) : userProfile?.photo_url ? (
                             <img src={userProfile.photo_url} alt="Profile" className="w-full h-full object-cover" />
                           ) : (
-                            <svg className="w-6 h-6 text-smoke/30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                            <svg className="w-6 h-6 text-onyx/40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                           )}
                         </div>
                         <div className="space-y-2">
                           <div className="flex items-center gap-2">
-                            <label className="px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-bold text-smoke cursor-pointer transition-colors">
+                            <label className="px-3 py-1.5 bg-onyx/5 hover:bg-onyx/10 border border-onyx/15 rounded-lg text-xs font-bold text-onyx cursor-pointer transition-colors">
                               Upload New
                               <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={uploadingPhoto} />
                             </label>
@@ -222,14 +222,14 @@ export default function SettingsModal({ onClose }: Props) {
                               </button>
                             )}
                           </div>
-                          <p className="text-[10px] text-smoke/40">Recommended: Square image, max 2MB.</p>
+                          <p className="text-[10px] text-onyx/50">Recommended: Square image, max 2MB.</p>
                         </div>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-smoke/40 uppercase tracking-wider mb-1.5">Full Name</label>
-                      <input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-sm text-smoke focus:border-[#29ABE2] focus:bg-white/[0.05] transition-all outline-none" />
+                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-1.5">Full Name</label>
+                      <input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full px-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#29ABE2] focus:bg-white transition-all outline-none" />
                     </div>
                   </div>
 
@@ -242,37 +242,37 @@ export default function SettingsModal({ onClose }: Props) {
               {activeTab === "handles" && (
                 <div className="animate-fade-in space-y-6 max-w-md">
                   <div>
-                    <h3 className="text-xl font-bold text-white mb-1">Linked Accounts</h3>
-                    <p className="text-sm text-smoke/50 mb-6">Connect your coding profiles for the leaderboard.</p>
+                    <h3 className="text-xl font-bold text-onyx mb-1">Linked Accounts</h3>
+                    <p className="text-sm text-onyx/60 mb-6">Connect your coding profiles for the leaderboard.</p>
                   </div>
                   
                   <div className="space-y-5">
                     <div>
-                      <label className="block text-[11px] font-bold text-smoke/40 uppercase tracking-wider mb-1.5">Codeforces Handle</label>
+                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-1.5">Codeforces Handle</label>
                       <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                           <img src="https://codeforces.org/s/0/favicon-32x32.png" alt="CF" className="w-4 h-4 grayscale opacity-50" />
                         </div>
-                        <input type="text" value={cfHandle} onChange={e => setCfHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-sm text-smoke focus:border-[#0071BC] focus:bg-white/[0.05] transition-all outline-none" placeholder="tourist" />
+                        <input type="text" value={cfHandle} onChange={e => setCfHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#0071BC] focus:bg-white transition-all outline-none" placeholder="tourist" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-smoke/40 uppercase tracking-wider mb-1.5">VJudge Handle</label>
+                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-1.5">VJudge Handle</label>
                       <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                           <img src="https://vjudge.net/favicon.ico" alt="VJ" className="w-4 h-4 grayscale opacity-50" />
                         </div>
-                        <input type="text" value={vjudgeHandle} onChange={e => setVjudgeHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-sm text-smoke focus:border-[#39B54A] focus:bg-white/[0.05] transition-all outline-none" placeholder="vjudge_user" />
+                        <input type="text" value={vjudgeHandle} onChange={e => setVjudgeHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#39B54A] focus:bg-white transition-all outline-none" placeholder="vjudge_user" />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-smoke/40 uppercase tracking-wider mb-1.5">AtCoder Handle</label>
+                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-1.5">AtCoder Handle</label>
                       <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                           <img src="https://img.atcoder.jp/assets/favicon.png" alt="AC" className="w-4 h-4 grayscale opacity-50" />
                         </div>
-                        <input type="text" value={atcoderHandle} onChange={e => setAtcoderHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-sm text-smoke focus:border-white focus:bg-white/[0.05] transition-all outline-none" placeholder="tourist" />
+                        <input type="text" value={atcoderHandle} onChange={e => setAtcoderHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#0071BC] focus:bg-white transition-all outline-none" placeholder="tourist" />
                       </div>
                     </div>
                   </div>
@@ -286,15 +286,15 @@ export default function SettingsModal({ onClose }: Props) {
               {activeTab === "security" && (
                 <div className="animate-fade-in space-y-6 max-w-md">
                   <div>
-                    <h3 className="text-xl font-bold text-white mb-1">Security & Preferences</h3>
-                    <p className="text-sm text-smoke/50 mb-6">Manage your password and notifications.</p>
+                    <h3 className="text-xl font-bold text-onyx mb-1">Security & Preferences</h3>
+                    <p className="text-sm text-onyx/60 mb-6">Manage your password and notifications.</p>
                   </div>
                   
                   <div className="space-y-6">
                     <div className="space-y-4">
-                      <label className="block text-[11px] font-bold text-smoke/40 uppercase tracking-wider">Change Password</label>
-                      <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Leave blank to keep current password" className="w-full px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-sm text-smoke focus:border-[#29ABE2] focus:bg-white/[0.05] transition-all outline-none" />
-                      <p className="text-[10px] text-smoke/40 mt-1">Password must be at least 6 characters long.</p>
+                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider">Change Password</label>
+                      <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Leave blank to keep current password" className="w-full px-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#29ABE2] focus:bg-white transition-all outline-none" />
+                      <p className="text-[10px] text-onyx/50 mt-1">Password must be at least 6 characters long.</p>
                     </div>
                   </div>
 

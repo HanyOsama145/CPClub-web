@@ -164,7 +164,7 @@ export default function ProfilePage() {
     : null;
 
   return (
-    <div className="flex-1 mesh-gradient p-4 sm:p-6 lg:p-8 overflow-y-auto">
+    <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
       <div className="max-w-xl mx-auto">
         {/* Message */}
         {message && (
@@ -196,7 +196,7 @@ export default function ProfilePage() {
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingPhoto}
-              className="absolute bottom-0 right-0 w-9 h-9 bg-primary rounded-full flex items-center justify-center shadow-lg border-2 border-dark-bg hover:bg-primary-light transition-colors"
+              className="absolute bottom-0 right-0 w-9 h-9 bg-primary rounded-full flex items-center justify-center shadow-lg border-2 border-white hover:bg-primary-light transition-colors"
             >
               {uploadingPhoto ? (
                 <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></div>
@@ -220,26 +220,26 @@ export default function ProfilePage() {
               type="text"
               value={form.name}
               onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-              className="text-center text-2xl font-bold bg-transparent border-b-2 border-primary text-dark-text focus:outline-none pb-1 mb-2 w-64"
+              className="text-center text-2xl font-bold bg-transparent border-b-2 border-primary text-onyx focus:outline-none pb-1 mb-2 w-64"
               autoFocus
             />
           ) : (
-            <h2 className="text-2xl font-bold text-dark-text mb-1">{userName || "User"}</h2>
+            <h2 className="text-2xl font-bold text-onyx mb-1">{userName || "User"}</h2>
           )}
 
-          <p className="text-dark-muted text-sm">{user?.email}</p>
+          <p className="text-onyx/60 text-sm">{user?.email}</p>
 
           <div className="flex items-center gap-3 mt-3">
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/15 text-primary border border-primary/25 capitalize">
               {role}
             </span>
-            {joinedDate && <span className="text-xs text-dark-muted">Joined {joinedDate}</span>}
+            {joinedDate && <span className="text-xs text-onyx/60">Joined {joinedDate}</span>}
           </div>
 
           {userPhotoURL && !uploadingPhoto && (
             <button
               onClick={() => setShowRemoveConfirm(true)}
-              className="mt-3 text-xs text-dark-muted hover:text-error transition-colors flex items-center gap-1"
+              className="mt-3 text-xs text-onyx/60 hover:text-error transition-colors flex items-center gap-1"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -256,7 +256,7 @@ export default function ProfilePage() {
 
         {/* Info Rows */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between py-4 border-b border-dark-border/30">
+          <div className="flex items-center justify-between py-4 border-b border-onyx/10">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
                 <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -269,13 +269,13 @@ export default function ProfilePage() {
                 </svg>
               </div>
               <div>
-                <p className="text-xs text-dark-muted font-medium">Full Name</p>
-                <p className="text-sm text-dark-text font-semibold">{userName || "Not set"}</p>
+                <p className="text-xs text-onyx/60 font-medium">Full Name</p>
+                <p className="text-sm text-onyx font-semibold">{userName || "Not set"}</p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between py-4 border-b border-dark-border/30">
+          <div className="flex items-center justify-between py-4 border-b border-onyx/10">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-secondary-cyan/10 flex items-center justify-center">
                 <svg className="w-6 h-6 text-secondary-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -288,13 +288,13 @@ export default function ProfilePage() {
                 </svg>
               </div>
               <div>
-                <p className="text-xs text-dark-muted font-medium">Email</p>
-                <p className="text-sm text-dark-text font-semibold">{user?.email || "Not set"}</p>
+                <p className="text-xs text-onyx/60 font-medium">Email</p>
+                <p className="text-sm text-onyx font-semibold">{user?.email || "Not set"}</p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between py-4 border-b border-dark-border/30">
+          <div className="flex items-center justify-between py-4 border-b border-onyx/10">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-success/10 flex items-center justify-center">
                 <svg className="w-6 h-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -307,14 +307,14 @@ export default function ProfilePage() {
                 </svg>
               </div>
               <div>
-                <p className="text-xs text-dark-muted font-medium">Role</p>
-                <p className="text-sm text-dark-text font-semibold capitalize">{role || ""}</p>
+                <p className="text-xs text-onyx/60 font-medium">Role</p>
+                <p className="text-sm text-onyx font-semibold capitalize">{role || ""}</p>
               </div>
             </div>
           </div>
 
           {joinedDate && (
-            <div className="flex items-center justify-between py-4 border-b border-dark-border/30">
+            <div className="flex items-center justify-between py-4 border-b border-onyx/10">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-lg bg-warning/10 flex items-center justify-center">
                   <svg className="w-6 h-6 text-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -327,8 +327,8 @@ export default function ProfilePage() {
                   </svg>
                 </div>
                 <div>
-                  <p className="text-xs text-dark-muted font-medium">Joined</p>
-                  <p className="text-sm text-dark-text font-semibold">{joinedDate}</p>
+                  <p className="text-xs text-onyx/60 font-medium">Joined</p>
+                  <p className="text-sm text-onyx font-semibold">{joinedDate}</p>
                 </div>
               </div>
             </div>
@@ -351,7 +351,7 @@ export default function ProfilePage() {
                   setEditing(false);
                   setForm({ name: userName || "" });
                 }}
-                className="px-8 py-2.5 bg-dark-elevated text-dark-muted rounded-xl font-semibold text-sm hover:text-dark-text transition-colors border border-dark-border"
+                className="px-8 py-2.5 bg-onyx/[0.04] text-onyx/60 rounded-xl font-semibold text-sm hover:text-onyx transition-colors border border-onyx/15"
               >
                 Cancel
               </button>
@@ -359,7 +359,7 @@ export default function ProfilePage() {
           ) : (
             <button
               onClick={() => setEditing(true)}
-              className="px-8 py-2.5 bg-dark-elevated text-dark-text rounded-xl font-semibold text-sm hover:bg-dark-elevated/80 transition-colors border border-dark-border flex items-center gap-2"
+              className="px-8 py-2.5 bg-onyx/[0.04] text-onyx rounded-xl font-semibold text-sm hover:bg-onyx/[0.06] transition-colors border border-onyx/15 flex items-center gap-2"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -379,12 +379,12 @@ export default function ProfilePage() {
       {cropImage && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div
-            className="w-full max-w-md rounded-2xl border border-dark-border overflow-hidden"
-            style={{ backgroundColor: "#0f1328" }}
+            className="w-full max-w-md rounded-2xl border border-onyx/15 overflow-hidden"
+            style={{ backgroundColor: "#ffffff" }}
           >
-            <div className="p-5 border-b border-dark-border/40">
-              <h3 className="text-base font-semibold text-dark-text">Adjust Profile Picture</h3>
-              <p className="text-xs text-dark-muted mt-1">Drag to reposition, scroll to zoom</p>
+            <div className="p-5 border-b border-onyx/10">
+              <h3 className="text-base font-semibold text-onyx">Adjust Profile Picture</h3>
+              <p className="text-xs text-onyx/60 mt-1">Drag to reposition, scroll to zoom</p>
             </div>
 
             {/* Crop area */}
@@ -404,7 +404,7 @@ export default function ProfilePage() {
 
             {/* Zoom slider */}
             <div className="px-6 py-4 flex items-center gap-4">
-              <svg className="w-4 h-4 text-dark-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 text-onyx/60 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" />
               </svg>
               <input
@@ -414,17 +414,17 @@ export default function ProfilePage() {
                 step={0.05}
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
-                className="flex-1 h-1.5 bg-dark-border rounded-full appearance-none cursor-pointer accent-primary"
+                className="flex-1 h-1.5 bg-onyx/10 rounded-full appearance-none cursor-pointer accent-primary"
               />
-              <svg className="w-4 h-4 text-dark-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 text-onyx/60 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
               </svg>
             </div>
 
-            <div className="p-4 border-t border-dark-border/40 flex gap-3">
+            <div className="p-4 border-t border-onyx/10 flex gap-3">
               <button
                 onClick={() => setCropImage(null)}
-                className="flex-1 px-4 py-2.5 bg-dark-elevated text-dark-muted rounded-xl font-semibold text-sm hover:text-dark-text transition-colors border border-dark-border"
+                className="flex-1 px-4 py-2.5 bg-onyx/[0.04] text-onyx/60 rounded-xl font-semibold text-sm hover:text-onyx transition-colors border border-onyx/15"
               >
                 Cancel
               </button>
@@ -454,8 +454,8 @@ export default function ProfilePage() {
           onClick={() => setShowRemoveConfirm(false)}
         >
           <div
-            className="w-full max-w-xs rounded-2xl border border-dark-border overflow-hidden"
-            style={{ backgroundColor: "#0f1328" }}
+            className="w-full max-w-xs rounded-2xl border border-onyx/15 overflow-hidden"
+            style={{ backgroundColor: "#ffffff" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6 text-center">
@@ -469,13 +469,13 @@ export default function ProfilePage() {
                   />
                 </svg>
               </div>
-              <h3 className="text-base font-semibold text-dark-text mb-2">Remove Profile Picture?</h3>
-              <p className="text-sm text-dark-muted">Your avatar will go back to showing your initials.</p>
+              <h3 className="text-base font-semibold text-onyx mb-2">Remove Profile Picture?</h3>
+              <p className="text-sm text-onyx/60">Your avatar will go back to showing your initials.</p>
             </div>
             <div className="p-4 pt-0 flex gap-3">
               <button
                 onClick={() => setShowRemoveConfirm(false)}
-                className="flex-1 px-4 py-2.5 bg-dark-elevated text-dark-muted rounded-xl font-semibold text-sm hover:text-dark-text transition-colors border border-dark-border"
+                className="flex-1 px-4 py-2.5 bg-onyx/[0.04] text-onyx/60 rounded-xl font-semibold text-sm hover:text-onyx transition-colors border border-onyx/15"
               >
                 Keep It
               </button>
