@@ -55,7 +55,12 @@
       "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__apply_migration",
       "Bash(python -)",
       "Bash(awk '/PROFILE TAB/{p=1} p' components/dashboard/StudentDashboard.tsx)",
-      "Bash(node --input-type=module -e ' *)"
+      "Bash(node --input-type=module -e ' *)",
+      "Bash(grep -viE \"^\\\\s*$|Dynamic server usage|couldn't be rendered statically|nextjs.org/docs/messages/dynamic-server-error|^\\\\s*description:\")",
+      "Bash(echo \"EXIT=$?\")",
+      "Bash(cp \"C:/Users/hanyo/Downloads/imagesss.png\" app/opengraph-image.png)",
+      "Bash(cp \"C:/Users/hanyo/Downloads/imagesss.png\" app/twitter-image.png)",
+      "Bash(rm -f app/opengraph-image.tsx)"
     ]
   }
 }

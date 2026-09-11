@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useDialog } from "@/lib/DialogContext";
 import { supabase } from "@/lib/supabase";
 import { subscribeToTrainingSheets } from "@/lib/db";
 import type { TrainingSheet } from "@/lib/db";
 
 export default function AdminTrainingSheets() {
+  const { showSuccess, showError } = useDialog();
   const [sheets, setSheets] = useState<TrainingSheet[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -135,7 +137,7 @@ export default function AdminTrainingSheets() {
           if (progError) throw progError;
         }
 
-        alert(`Sync Successful!\n- Extracted Title: ${parsedTitle}\n- Total Problems: ${parsedTotalProblems}\n- Updated progress for ${progressUpdates.length} students.`);
+        showSuccess(`Extracted "${parsedTitle}" · ${parsedTotalProblems} problems · updated ${progressUpdates.length} students.`, "Sync successful");
 
       } else if (addMode === "single") {
         if (!link) throw new Error("Missing Sheet URL");
@@ -266,7 +268,7 @@ export default function AdminTrainingSheets() {
       if (error) throw error;
       fetchSheets();
     } catch (err: any) {
-      alert("Error deleting: " + err.message);
+      showError(err.message, "Delete failed");
     }
   };
 

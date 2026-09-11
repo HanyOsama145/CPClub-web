@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useDialog } from "@/lib/DialogContext";
 import { supabase } from "@/lib/supabase";
 import { uploadEventImage } from "@/lib/db";
 import { useAuth } from "@/lib/AuthContext";
@@ -17,6 +18,7 @@ type Event = {
 
 export default function AdminEvents() {
   const { userProfile } = useAuth();
+  const { showError } = useDialog();
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -105,7 +107,7 @@ export default function AdminEvents() {
 
       fetchEvents();
     } catch (err: any) {
-      alert("Failed to delete: " + err.message);
+      showError(err.message, "Failed to delete");
     }
   };
 

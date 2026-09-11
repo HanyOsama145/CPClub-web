@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useDialog } from "@/lib/DialogContext";
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
 import { updateProfilePhoto } from "@/lib/db";
 
@@ -22,6 +23,7 @@ export default function ProfileModal({
   userId, userName, userEmail, userPhoto, level, cfHandle, cfRating, streak, totalSolved, refreshUserData, onClose 
 }: Props) {
   
+  const { showError } = useDialog();
   const [radarData, setRadarData] = useState<any[]>([]);
   const [loadingRadar, setLoadingRadar] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -133,7 +135,7 @@ export default function ProfileModal({
       refreshUserData();
     } catch (err: any) {
       console.error("Upload Error:", err);
-      alert("Failed to upload profile picture. Error: " + (err.message || JSON.stringify(err)));
+      showError(err.message || "Please try again.", "Couldn't upload photo");
     } finally {
       setUploadingImage(false);
     }

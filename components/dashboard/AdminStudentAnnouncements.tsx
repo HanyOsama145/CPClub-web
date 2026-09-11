@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useDialog } from "@/lib/DialogContext";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/AuthContext";
 import { subscribeToStudentAnnouncements } from "@/lib/db";
@@ -8,6 +9,7 @@ import type { StudentAnnouncement } from "@/lib/db";
 
 export default function AdminStudentAnnouncements() {
   const { user } = useAuth();
+  const { showError } = useDialog();
   const [announcements, setAnnouncements] = useState<StudentAnnouncement[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -81,7 +83,7 @@ export default function AdminStudentAnnouncements() {
       if (error) throw error;
       fetchAnnouncements();
     } catch (err: any) {
-      alert("Error deleting: " + err.message);
+      showError(err.message, "Delete failed");
     }
   };
 

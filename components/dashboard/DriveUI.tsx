@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useDialog } from "@/lib/DialogContext";
 import { format } from "date-fns";
 
 interface DriveFile {
@@ -20,6 +21,7 @@ interface DriveUIProps {
 }
 
 export default function DriveUI({ isCoach, userLevel }: DriveUIProps) {
+  const { showError } = useDialog();
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [folderHistory, setFolderHistory] = useState<{ id: string | null; name: string }[]>([
     { id: null, name: "Materials" },
@@ -93,7 +95,7 @@ export default function DriveUI({ isCoach, userLevel }: DriveUIProps) {
       setIsCreatingFolder(false);
       fetchFiles(currentFolderId);
     } catch (err: any) {
-      alert("Error creating folder: " + err.message);
+      showError(err.message, "Couldn't create folder");
     }
   };
 
@@ -118,7 +120,7 @@ export default function DriveUI({ isCoach, userLevel }: DriveUIProps) {
 
       fetchFiles(currentFolderId);
     } catch (err: any) {
-      alert("Error uploading file: " + err.message);
+      showError(err.message, "Upload failed");
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

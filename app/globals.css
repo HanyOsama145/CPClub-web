@@ -218,6 +218,50 @@ html, body {
   box-shadow: 0 0 0 2px rgba(0, 113, 188, 0.3), 0 0 20px rgba(0, 113, 188, 0.1);
 }
 
+/* ── Accessibility ── */
+/* Visible keyboard-focus ring on all interactive elements (mouse clicks stay clean via :focus-visible) */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #29ABE2;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Skip-to-content link — hidden until focused */
+.skip-link {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -120%);
+  z-index: 100;
+  background: #0071BC;
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 0 0 8px 8px;
+  font-size: 14px;
+  font-weight: 700;
+  transition: transform 0.2s ease;
+}
+.skip-link:focus {
+  transform: translate(-50%, 0);
+  outline: none;
+}
+
+/* Respect users who ask for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Animated gradient border */
 @property --border-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 .gradient-border-animated { position: relative; }

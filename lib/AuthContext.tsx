@@ -259,6 +259,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
+  // Persistent login: Supabase persists the session and auto-refreshes tokens,
+  // so users stay signed in across refreshes and revisits. The timer below is a
+  // separate safety net that signs a user out after 30 minutes of *inactivity*
+  // while a tab is left open (e.g. on a shared computer).
   useEffect(() => {
     if (!user) return; // Only track inactivity when logged in
 
@@ -280,7 +284,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       timeoutId = setTimeout(performLogout, 30 * 60 * 1000);
     };
 
-    // Initialize timer
     resetTimer();
 
     let throttleTimer = false;
@@ -288,7 +291,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (!throttleTimer) {
         resetTimer();
         throttleTimer = true;
-        // Throttle to avoid excessive resets on mousemove
         setTimeout(() => { throttleTimer = false; }, 2000);
       }
     };

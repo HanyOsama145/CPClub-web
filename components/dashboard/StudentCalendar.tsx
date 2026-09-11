@@ -202,7 +202,7 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 sm:gap-6">
           {/* Calendar (3 columns) */}
           <div className="lg:col-span-3">
-            <div className="bg-white/[0.03] border border-white/[0.05] rounded-2xl overflow-hidden p-3 sm:p-4 lg:p-6">
+            <div className="glass-card rounded-2xl overflow-hidden p-3 sm:p-4 lg:p-6">
               {/* Month navigation */}
               <div className="flex items-center justify-between mb-3 sm:mb-4 lg:mb-6">
                 <div className="flex items-center gap-2 sm:gap-3 lg:gap-4">
@@ -231,7 +231,7 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
               {/* Day-of-week headers */}
               <div className="grid grid-cols-7 gap-0.5 sm:gap-1 lg:gap-2">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, idx) => (
-                  <div key={day} className="text-center text-[10px] sm:text-xs font-bold text-smoke/50 uppercase tracking-wider py-2 sm:py-2.5">
+                  <div key={day} className="text-center text-[10px] sm:text-xs font-bold text-smoke/60 uppercase tracking-wider py-2 sm:py-2.5">
                     <span className="hidden sm:inline">{day}</span>
                     <span className="sm:hidden">{["S", "M", "T", "W", "T", "F", "S"][idx]}</span>
                   </div>
@@ -277,23 +277,23 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
                                   <div className="font-bold text-smoke text-xs mb-2.5 leading-snug">{ev.title}</div>
                                   <div className="space-y-2 text-xs">
                                     <div className="flex items-center gap-2 text-smoke/60">
-                                      <svg className="w-3.5 h-3.5 text-smoke/40 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                                      <svg className="w-3.5 h-3.5 text-smoke/55 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
                                       <span className="font-medium">Type:</span>
                                       <span className="capitalize">{ev.type}</span>
                                     </div>
                                     <div className="flex items-center gap-2 text-smoke/60">
-                                      <svg className="w-3.5 h-3.5 text-smoke/40 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                      <svg className="w-3.5 h-3.5 text-smoke/55 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                                       <span className="font-medium">Date:</span>
                                       <span>{new Date(ev.date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</span>
                                     </div>
                                     <div className="flex items-center gap-2 text-smoke/60">
-                                      <svg className="w-3.5 h-3.5 text-smoke/40 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                      <svg className="w-3.5 h-3.5 text-smoke/55 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                       <span className="font-medium">Time:</span>
                                       <span>{ev.time}</span>
                                     </div>
                                     {ev.level && (
                                       <div className="flex items-center gap-2 text-smoke/60 mt-1">
-                                        <span className="px-2 py-0.5 rounded-full bg-onyx/5 text-smoke/50 text-[10px] font-bold uppercase tracking-wider">{ev.level}</span>
+                                        <span className="px-2 py-0.5 rounded-full bg-onyx/5 text-smoke/60 text-[10px] font-bold uppercase tracking-wider">{ev.level}</span>
                                       </div>
                                     )}
                                   </div>
@@ -318,8 +318,8 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
           {/* Sidebar (1 column) */}
           <div className="lg:col-span-1 space-y-3 sm:space-y-4">
             {/* Month Overview Panel */}
-            <div className="bg-white/[0.03] border border-white/[0.05] rounded-2xl p-4 sm:p-5">
-              <h3 className="text-xs font-bold text-smoke/50 uppercase tracking-wider mb-3">Month Overview</h3>
+            <div className="glass-card rounded-2xl p-4 sm:p-5">
+              <h3 className="text-xs font-bold text-smoke/60 uppercase tracking-wider mb-3">Month Overview</h3>
               <div className="grid grid-cols-2 gap-2 mb-2">
                 <div className="text-center p-2.5 rounded-xl bg-white/[0.04] col-span-2">
                   <div className="text-lg sm:text-xl font-bold text-smoke">{monthEvents.length}</div>
@@ -329,21 +329,21 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-center p-2 rounded-xl bg-[#0071BC]/10 border border-[#0071BC]/10">
                   <div className="text-sm sm:text-base font-bold text-[#29ABE2]">{monthLectures}</div>
-                  <div className="text-[9px] sm:text-[10px] text-smoke/50 font-medium mt-0.5 truncate">Lectures</div>
+                  <div className="text-[9px] sm:text-[10px] text-smoke/60 font-medium mt-0.5 truncate">Lectures</div>
                 </div>
                 <div className="text-center p-2 rounded-xl bg-[#39B54A]/5 border border-[#39B54A]/10">
                   <div className="text-sm sm:text-base font-bold text-[#39B54A]">{monthContests}</div>
-                  <div className="text-[9px] sm:text-[10px] text-smoke/50 font-medium mt-0.5 truncate">Contests</div>
+                  <div className="text-[9px] sm:text-[10px] text-smoke/60 font-medium mt-0.5 truncate">Contests</div>
                 </div>
                 <div className="text-center p-2 rounded-xl bg-coral/5 border border-coral/10">
                   <div className="text-sm sm:text-base font-bold text-coral">{monthDeadlines}</div>
-                  <div className="text-[9px] sm:text-[10px] text-smoke/50 font-medium mt-0.5 truncate">Deadlines</div>
+                  <div className="text-[9px] sm:text-[10px] text-smoke/60 font-medium mt-0.5 truncate">Deadlines</div>
                 </div>
               </div>
             </div>
 
             {/* Upcoming Panel */}
-            <div className="bg-white/[0.03] border border-white/[0.05] rounded-2xl p-4 sm:p-5 lg:p-6">
+            <div className="glass-card rounded-2xl p-4 sm:p-5 lg:p-6">
               <div className="flex items-center gap-2 mb-3 sm:mb-4">
                 <svg className="w-4 h-4 text-[#29ABE2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 <h3 className="text-sm sm:text-base font-heading font-bold text-smoke">Upcoming Schedule</h3>
@@ -354,16 +354,16 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
                     <div key={ev.id} className="text-[11px] sm:text-xs p-2.5 sm:p-3 lg:p-3.5 bg-white/[0.05] rounded-xl hover:bg-white/[0.06] border border-white/[0.05] hover:border-[#0071BC]/20 transition-all duration-200 cursor-pointer hover:shadow-md hover:shadow-[#0071BC]/5">
                       <div className="flex items-start justify-between mb-1">
                         <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${getBadgeClass(ev.type)}`}>{ev.type}</span>
-                        {ev.level && <span className="px-2 py-0.5 rounded-full bg-onyx/5 text-smoke/40 text-[9px] font-bold uppercase tracking-wider">{ev.level}</span>}
+                        {ev.level && <span className="px-2 py-0.5 rounded-full bg-onyx/5 text-smoke/55 text-[9px] font-bold uppercase tracking-wider">{ev.level}</span>}
                       </div>
                       <div className="font-bold text-smoke mb-1.5 line-clamp-2 leading-snug">{ev.title}</div>
                       <div className="flex items-center justify-between text-smoke/60 text-[10px] sm:text-xs">
                         <div className="flex items-center gap-1.5">
-                          <svg className="w-3 h-3 text-smoke/40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                          <svg className="w-3 h-3 text-smoke/55" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                           {new Date(ev.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <svg className="w-3 h-3 text-smoke/40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                          <svg className="w-3 h-3 text-smoke/55" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                           {ev.time}
                         </div>
                       </div>
@@ -373,9 +373,9 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
               ) : (
                 <div className="text-center py-6 sm:py-8">
                   <div className="w-10 h-10 rounded-full bg-white/[0.06] flex items-center justify-center mx-auto mb-2">
-                    <svg className="w-5 h-5 text-smoke/40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    <svg className="w-5 h-5 text-smoke/55" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-smoke/50 font-medium">No upcoming events</p>
+                  <p className="text-[11px] sm:text-xs text-smoke/60 font-medium">No upcoming events</p>
                 </div>
               )}
             </div>
@@ -413,7 +413,7 @@ export default function StudentCalendar({ sessions, sheets, externalContests = [
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
                         <div className="flex-1 min-w-0">
                           <h3 className="font-bold text-smoke text-base sm:text-lg mb-1 leading-snug">{ev.title}</h3>
-                          {ev.level && <span className="inline-block px-2 py-0.5 rounded-md bg-onyx/5 text-smoke/50 text-[10px] font-bold uppercase tracking-wider">{ev.level}</span>}
+                          {ev.level && <span className="inline-block px-2 py-0.5 rounded-md bg-onyx/5 text-smoke/60 text-[10px] font-bold uppercase tracking-wider">{ev.level}</span>}
                         </div>
                         <span className={`px-3 py-1 rounded-lg text-xs font-bold shrink-0 capitalize w-fit ${getBadgeClass(ev.type)}`}>
                           {ev.type}

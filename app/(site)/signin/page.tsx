@@ -4,12 +4,14 @@ import { useState, useEffect, Suspense, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Turnstile } from "@marsidev/react-turnstile";
+import { useDialog } from "@/lib/DialogContext";
 
 type Role = null | "coach" | "student";
 
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { showSuccess } = useDialog();
   const [selectedRole, setSelectedRole] = useState<Role>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -144,7 +146,7 @@ function SignInForm() {
         return;
       }
       setError("");
-      alert("Password reset email sent! Check your inbox.");
+      showSuccess("Check your inbox for the reset link.", "Password reset email sent");
     } catch { setError("Failed to send reset email."); }
   };
 

@@ -3,9 +3,11 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useDialog } from "@/lib/DialogContext";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
+  const { showSuccess } = useDialog();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -65,7 +67,7 @@ export default function ResetPasswordPage() {
       }
       
       // Successfully updated!
-      alert("Password updated successfully! You can now access your dashboard.");
+      showSuccess("You can now access your dashboard.", "Password updated");
       router.push("/dashboard");
     } catch {
       setError("Something went wrong. Please try again.");
