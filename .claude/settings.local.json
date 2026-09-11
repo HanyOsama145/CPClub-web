@@ -50,7 +50,12 @@
       "Bash(echo \"BUILD_EXIT=$?\")",
       "Bash(node -e \"const c=require\\('./next.config.js'\\); c.headers\\(\\).then\\(h=>console.log\\('next.config valid, header groups:', h.length, '| poweredByHeader:', c.poweredByHeader, '| experimental:', c.experimental\\)\\)\")",
       "Bash(NODE_ENV=production node -e \"const c=require\\('./next.config.js'\\); c.headers\\(\\).then\\(h=>{const csp=h[0].headers.find\\(x=>x.key==='Content-Security-Policy'\\).value; console.log\\(csp.match\\(/script-src[^;]*/\\)[0]\\); console.log\\('has unsafe-eval \\(plain\\):', /unsafe-eval/.test\\(csp.match\\(/script-src[^;]*/\\)[0]\\) && !/wasm-unsafe-eval/.test\\(csp.match\\(/script-src[^;]*/\\)[0].replace\\('wasm-unsafe-eval',''\\)\\)\\);}\\)\")",
-      "Bash(NODE_ENV=development node -e \"delete require.cache[require.resolve\\('./next.config.js'\\)]; const c=require\\('./next.config.js'\\); c.headers\\(\\).then\\(h=>console.log\\(h[0].headers.find\\(x=>x.key==='Content-Security-Policy'\\).value.match\\(/script-src[^;]*/\\)[0]\\)\\)\")"
+      "Bash(NODE_ENV=development node -e \"delete require.cache[require.resolve\\('./next.config.js'\\)]; const c=require\\('./next.config.js'\\); c.headers\\(\\).then\\(h=>console.log\\(h[0].headers.find\\(x=>x.key==='Content-Security-Policy'\\).value.match\\(/script-src[^;]*/\\)[0]\\)\\)\")",
+      "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__execute_sql",
+      "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__apply_migration",
+      "Bash(python -)",
+      "Bash(awk '/PROFILE TAB/{p=1} p' components/dashboard/StudentDashboard.tsx)",
+      "Bash(node --input-type=module -e ' *)"
     ]
   }
 }

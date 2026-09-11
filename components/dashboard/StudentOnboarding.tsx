@@ -39,7 +39,7 @@ export default function StudentOnboarding() {
   };
 
   return (
-    <div className="min-h-screen bg-smoke text-onyx flex items-center justify-center p-6 mesh-gradient">
+    <div className="min-h-screen bg-smoke text-onyx flex items-center justify-center p-6">
       <div className="max-w-[400px] w-full bg-white rounded-[16px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-onyx/10 p-8">
         <div className="text-center mb-8">
           <div className="mono-label text-indigo font-bold tracking-widest text-[14px] mb-2">

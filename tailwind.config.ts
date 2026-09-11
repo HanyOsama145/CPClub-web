@@ -47,8 +47,8 @@ const config: Config = {
           card: '#0f1328',
           elevated: '#161b35',
           border: '#1e2445',
-          text: '#E8EAF0',
-          muted: '#8B92A8',
+          text: '#EEF0F6',
+          muted: '#AAB2C8',
         },
       },
       fontFamily: {

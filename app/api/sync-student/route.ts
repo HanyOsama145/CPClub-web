@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
+import { computeAndAwardForStudent } from "@/lib/achievements";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -292,7 +293,15 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, message: "Sync completed" });
+    // 5. All-platform stats (CF + VJudge) and badge awards — server-side, unfakeable.
+    let badges: Awaited<ReturnType<typeof computeAndAwardForStudent>> = null;
+    try {
+      badges = await computeAndAwardForStudent(supabase, student.id);
+    } catch (err) {
+      console.error("Achievements error:", err);
+    }
+
+    return NextResponse.json({ success: true, message: "Sync completed", badges });
 
   } catch (error: any) {
     console.error("Student Sync Error:", error);

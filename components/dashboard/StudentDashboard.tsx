@@ -13,6 +13,7 @@ import ActivityHeatmap from "./ActivityHeatmap";
 import SettingsModal from "./SettingsModal";
 import DriveUI from "./DriveUI";
 import ProfilePage from "./ProfilePage";
+import SpotlightTour, { TourStep } from "./SpotlightTour";
 // ─── Types ───────────────────────────────────────────────
 interface SheetItem {
   id: string;
@@ -60,6 +61,7 @@ export default function StudentDashboard() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileView, setProfileView] = useState<"profile" | "badges">("profile");
   const [showPreferences, setShowPreferences] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [calendarTasks, setCalendarTasks] = useState<Task[]>([]);
@@ -84,6 +86,184 @@ export default function StudentDashboard() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [hasSyncedOnLoad, setHasSyncedOnLoad] = useState(false);
 
+  // ─── Badges & all-platform stats (computed server-side; students can only toggle visibility) ───
+  type AchievementDef = { id: string; category: string; tier: number; name: string; description: string; icon: string; threshold: number | null; prize: string | null; sort_order: number };
+  type EarnedBadge = { student_id: string; achievement_id: string; earned_at: string; visible: boolean; showcase_order: number | null };
+  type StudentStats = { total_solved: number; cf_solved: number; vj_solved: number; current_streak: number; longest_streak: number };
+  const [achievementDefs, setAchievementDefs] = useState<AchievementDef[]>([]);
+  const [earnedBadges, setEarnedBadges] = useState<EarnedBadge[]>([]);
+  const [stats, setStats] = useState<StudentStats | null>(null);
+
+  // ─── Membership (per season; admins activate; "you keep what you joined for") ───
+  type SeasonConfig = { season: string; season_start: string | null; season_end: string | null };
+  const [ownedSeasons, setOwnedSeasons] = useState<string[]>([]);
+  const [seasonConfig, setSeasonConfig] = useState<SeasonConfig | null>(null);
+  const [membershipLoaded, setMembershipLoaded] = useState(false);
+
+  const fetchMembership = async (studentId: string) => {
+    const [{ data: m }, { data: c }] = await Promise.all([
+      supabase.from("student_memberships").select("season").eq("student_id", studentId),
+      supabase.from("site_config").select("season, season_start, season_end").eq("id", 1).maybeSingle(),
+    ]);
+    setOwnedSeasons((m || []).map((r: any) => String(r.season)));
+    setSeasonConfig((c as SeasonConfig) || null);
+    setMembershipLoaded(true);
+  };
+
+  // ─── Onboarding: intro tour + handle verification state ───
+  const [introOpen, setIntroOpen] = useState(false);
+  const [introStep, setIntroStep] = useState(0);
+  const [introAutoChecked, setIntroAutoChecked] = useState(false);
+  const [verifyPlatform, setVerifyPlatform] = useState<"codeforces" | "vjudge" | null>(null);
+  const [verifyHandle, setVerifyHandle] = useState("");
+  const [verifyChallenge, setVerifyChallenge] = useState<{ problem: string; url: string; expiresAt: number } | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+
+  // Show the intro once per account (first login), after we know the membership state.
+  useEffect(() => {
+    if (!userProfile?.id || !membershipLoaded || introAutoChecked) return;
+    setIntroAutoChecked(true);
+    if (!userProfile.intro_seen_at) {
+      setIntroStep(0);
+      setIntroOpen(true);
+    }
+  }, [userProfile?.id, userProfile?.intro_seen_at, membershipLoaded, introAutoChecked]);
+
+  const fetchBadges = async (studentId: string) => {
+    const [{ data: defs }, { data: earned }, { data: st }] = await Promise.all([
+      supabase.from("achievements").select("*").order("sort_order"),
+      supabase.from("student_achievements").select("student_id, achievement_id, earned_at, visible, showcase_order"),
+      supabase.from("student_stats").select("total_solved, cf_solved, vj_solved, current_streak, longest_streak").eq("student_id", studentId).maybeSingle(),
+    ]);
+    setAchievementDefs((defs as AchievementDef[]) || []);
+    setEarnedBadges((earned as EarnedBadge[]) || []);
+    setStats((st as StudentStats | null) || null);
+  };
+
+  // Showcase: a student features up to 3 earned badges; only those are shown to others.
+  const MAX_SHOWCASE = 3;
+  const myShowcased = () =>
+    earnedBadges.filter(b => b.student_id === String(userProfile?.id) && b.showcase_order != null);
+
+  // Add a badge to the next free showcase slot, or remove it if already showcased.
+  const toggleShowcase = async (achievementId: string) => {
+    if (!userProfile?.id) return;
+    const me = String(userProfile.id);
+    const current = earnedBadges.find(b => b.student_id === me && b.achievement_id === achievementId);
+    if (!current) return;
+    let next: number | null = null;
+    if (current.showcase_order == null) {
+      const used = new Set(myShowcased().map(b => b.showcase_order));
+      const free = [1, 2, 3].find(n => !used.has(n));
+      if (!free) return; // showcase is full
+      next = free;
+    }
+    setEarnedBadges(prev => prev.map(b => (b.student_id === me && b.achievement_id === achievementId ? { ...b, showcase_order: next } : b)));
+    const { error } = await supabase
+      .from("student_achievements")
+      .update({ showcase_order: next })
+      .eq("student_id", me)
+      .eq("achievement_id", achievementId);
+    if (error) await fetchBadges(me); // server rejected (e.g. limit) — resync to truth
+  };
+
+  // Showcased badges for any student, in slot order (leaderboard + profile).
+  // RLS guarantees other students' non-showcased badges never reach the client.
+  const badgesFor = (studentId: string): AchievementDef[] =>
+    earnedBadges
+      .filter(b => b.student_id === studentId && b.showcase_order != null)
+      .sort((a, b) => (a.showcase_order ?? 9) - (b.showcase_order ?? 9))
+      .map(b => achievementDefs.find(d => d.id === b.achievement_id))
+      .filter((d): d is AchievementDef => !!d)
+      .slice(0, MAX_SHOWCASE);
+
+  // Membership flags. Until loaded, assume member so nothing flashes locked.
+  const currentSeason = seasonConfig?.season || "";
+  const hasAnyMembership = !membershipLoaded || ownedSeasons.length > 0;
+  const isCurrentMember = !membershipLoaded || (!!currentSeason && ownedSeasons.includes(currentSeason));
+  const showJoin = membershipLoaded && ownedSeasons.length === 0;
+
+  // Encouraging "join the club" experience for students who haven't joined yet.
+  // Deliberately no fee/payment language — this is an invitation.
+  const renderJoinPanel = (context: "overview" | "sheets" | "materials" | "leaderboard" | "badges") => {
+    const first = userName?.split(" ")[0] || "there";
+    const start = seasonConfig?.season_start ? new Date(seasonConfig.season_start + "T00:00:00") : null;
+    const startsSoon = !!start && start.getTime() > Date.now();
+    const startLabel = start ? start.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : null;
+    const what: Record<typeof context, string> = {
+      overview: "", sheets: "Training sheets", materials: "Lecture materials", leaderboard: "The leaderboard", badges: "Badges & achievements",
+    };
+    // Locked tabs get a compact pointer back to the one invitation on the Overview.
+    if (context !== "overview") {
+      return (
+        <div className={`${t.card} rounded-2xl p-8 text-center max-w-xl mx-auto`}>
+          <div className="text-[40px] leading-none mb-3">🔒</div>
+          <h2 className={`text-[20px] font-black tracking-tight ${t.text}`}>{what[context]} unlock when you join</h2>
+          <p className={`text-[13px] ${t.textMuted} mt-2 max-w-[44ch] mx-auto leading-relaxed`}>Part of the training experience for club members.</p>
+          <button onClick={() => setActiveTab("overview")} className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0071BC] text-white text-[13px] font-bold hover:bg-[#1a86d0] transition-colors">
+            See what you get &rarr;
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-5 sm:space-y-6">
+        <div className={`${t.card} rounded-2xl p-6 sm:p-8 relative overflow-hidden`}>
+          <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#29ABE2]/[0.08] blur-3xl pointer-events-none" aria-hidden />
+          <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-[#39B54A]/[0.06] blur-3xl pointer-events-none" aria-hidden />
+          <div className="relative">
+            <div className="text-[11px] font-bold tracking-[0.15em] text-[#29ABE2] mb-3">CPCLUB &middot; {currentSeason ? `SEASON ${currentSeason}` : "NEW SEASON"}</div>
+            <h1 className={`text-[26px] sm:text-[34px] font-black tracking-tight leading-[1.05] ${t.text}`}>
+              What are you waiting for, {first}?<br />
+              <span className="text-[#29ABE2]">Join us this season.</span>
+            </h1>
+            <p className={`text-[14px] ${t.textMuted} mt-4 max-w-[56ch] leading-relaxed`}>
+              {startsSoon && startLabel ? `The new season kicks off ${startLabel}. ` : "The season is underway. "}
+              Train with our coaches, solve real contest problems, climb the leaderboard, and earn badges along the way — from your first solved problem to ICPC.
+            </p>
+
+            <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { icon: "🎯", title: "Structured training", body: "Three levels that take you from your first loop to advanced algorithms." },
+                { icon: "📅", title: "Weekly sessions", body: "Lectures and upsolving sessions led by experienced coaches." },
+                { icon: "🏆", title: "Real contests", body: "Train for ICPC, ECPC, and Codeforces rated rounds." },
+                { icon: "🤝", title: "A team behind you", body: "Mentorship, feedback, and people chasing the same goals as you." },
+              ].map(f => (
+                <div key={f.title} className="rounded-xl p-4 bg-white/[0.04] border border-white/[0.06]">
+                  <div className="text-[24px] leading-none mb-2.5">{f.icon}</div>
+                  <div className={`text-[13px] font-bold ${t.text}`}>{f.title}</div>
+                  <div className={`text-[12px] ${t.textMuted} mt-1 leading-snug`}>{f.body}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <a href="/contact" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0071BC] text-white text-[13px] font-bold hover:bg-[#1a86d0] transition-colors">
+                Get in touch to join &rarr;
+              </a>
+              <button onClick={() => setActiveTab("calendar")} className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/[0.10] text-[13px] font-bold ${t.textMuted} hover:text-[#29ABE2] hover:border-[#29ABE2]/40 transition-colors`}>
+                See the schedule
+              </button>
+              <span className={`text-[12px] ${t.textFaint}`}>Or come find us at the club — we&apos;ll get you set up.</span>
+            </div>
+          </div>
+        </div>
+
+        {context === "overview" && (
+          <div className={`${t.card} rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap`}>
+            <div>
+              <div className={`text-[13px] font-bold ${t.text}`}>Announcements and the schedule are open to everyone</div>
+              <div className={`text-[12px] ${t.textMuted} mt-0.5`}>Keep an eye on them while you decide — sessions and contests are posted there.</div>
+            </div>
+            <button onClick={() => setActiveTab("calendar")} className="text-[12px] font-bold text-[#29ABE2] hover:underline">Open schedule &rarr;</button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   // ─── Sync Progress ──────────────────────────────
   const handleSyncProgress = async () => {
     if (!userProfile?.id || isSyncing) return;
@@ -103,6 +283,8 @@ export default function StudentDashboard() {
       setSheetProgress(progress);
       const acts = await getStudentActivity(String(userProfile.id));
       setActivity(acts);
+      // The sync may have awarded new badges / refreshed all-platform stats.
+      await fetchBadges(String(userProfile.id));
       if (refreshUserData) {
         await refreshUserData();
       }
@@ -155,7 +337,7 @@ export default function StudentDashboard() {
     getSessions(level).then(setSessions);
     // Fetch leaderboard for this specific level only
     supabase
-      .from("students")
+      .from("leaderboard") // view: current-season members only, safe columns only
       .select("id, name, codeforces_handle, points, photo_url")
       .eq("level", level)
       .order("points", { ascending: false })
@@ -166,6 +348,8 @@ export default function StudentDashboard() {
       const studentId = String(userProfile.id);
       getStudentSheetProgress(studentId).then(setSheetProgress);
       getStudentActivity(studentId).then(setActivity);
+      fetchBadges(studentId);
+      fetchMembership(studentId);
     }
 
     return () => {
@@ -293,6 +477,43 @@ export default function StudentDashboard() {
     return "Good evening";
   };
 
+  // Codeforces rank tier — drives the rating ring in the overview hero.
+  const CF_TIERS = [
+    { name: "Newbie", min: 0, color: "#9CA3AF" },
+    { name: "Pupil", min: 1200, color: "#39B54A" },
+    { name: "Specialist", min: 1400, color: "#29ABE2" },
+    { name: "Expert", min: 1600, color: "#378ADD" },
+    { name: "Candidate Master", min: 1900, color: "#AA66DD" },
+    { name: "Master", min: 2100, color: "#F7931E" },
+    { name: "Grandmaster", min: 2400, color: "#F85858" },
+  ];
+  const tierIdx = cfRating > 0 ? CF_TIERS.reduce((acc, tr, i) => (cfRating >= tr.min ? i : acc), 0) : -1;
+  const tier = tierIdx >= 0 ? CF_TIERS[tierIdx] : null;
+  const nextTier = tierIdx >= 0 && tierIdx < CF_TIERS.length - 1 ? CF_TIERS[tierIdx + 1] : null;
+  const tierProgress = tier && nextTier
+    ? Math.min(1, Math.max(0, (cfRating - tier.min) / (nextTier.min - tier.min)))
+    : tier ? 1 : 0;
+  const ratingToGo = nextTier ? Math.max(0, nextTier.min - cfRating) : 0;
+  // Tier lookup for any rating — used to color the leaderboard by Codeforces rank.
+  const tierFor = (r: number) => (r > 0 ? CF_TIERS.reduce((acc, tr) => (r >= tr.min ? tr : acc), CF_TIERS[0]) : null);
+
+  // Problems solved in the last 7 days.
+  const solvedThisWeek = (() => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 7);
+    return activity
+      .filter(a => new Date(a.date) >= cutoff)
+      .reduce((s, a) => s + (a.solved_count || 0), 0);
+  })();
+
+  // "Upcoming" means from the start of today — includes today's session even if
+  // it already ran, but never yesterday's.
+  const startOfTodayMs = (() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  })();
+
   const getEventColor = (type: string) => {
     switch (type) {
       case "lecture": return { bg: "bg-[#0071BC]/10", text: "text-[#29ABE2]", dot: "bg-[#29ABE2]", border: "border-[#0071BC]/20" };
@@ -384,8 +605,8 @@ export default function StudentDashboard() {
     // Base
     bg: isDark ? "mesh-gradient" : "bg-[#F8F9FC]",
     text: isDark ? "text-smoke" : "text-gray-900",
-    textMuted: isDark ? "text-smoke/40" : "text-gray-500",
-    textFaint: isDark ? "text-smoke/20" : "text-gray-400",
+    textMuted: isDark ? "text-smoke/60" : "text-gray-500",
+    textFaint: isDark ? "text-smoke/40" : "text-gray-400",
     // Header
     header: isDark ? "glass border-b border-white/[0.06]" : "bg-white/80 backdrop-blur-xl border-b border-gray-200/60",
     headerGlow: isDark ? "after:absolute after:bottom-0 after:left-0 after:right-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[#29ABE2]/30 after:to-transparent" : "",
@@ -406,7 +627,7 @@ export default function StudentDashboard() {
       : "bg-gradient-to-br from-[#0071BC] via-[#2E3192] to-[#1a1f5e]",
     // Inputs
     input: isDark
-      ? "bg-white/[0.04] border-white/[0.06] text-smoke placeholder:text-smoke/15 focus:border-[#29ABE2]/40"
+      ? "bg-white/[0.04] border-white/[0.06] text-smoke placeholder:text-smoke/40 focus:border-[#29ABE2]/40"
       : "bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-[#0071BC]/40",
     // Dropdown
     dropdown: isDark ? "glass-card shadow-[0_10px_40px_rgba(0,0,0,0.5)]" : "bg-white border border-gray-200 shadow-xl",
@@ -421,6 +642,98 @@ export default function StudentDashboard() {
     tableRowHover: isDark ? "hover:bg-white/[0.02]" : "hover:bg-gray-50/80",
     tableRowAlt: isDark ? "divide-white/[0.02]" : "divide-gray-50",
   };
+
+  // ─── Onboarding helpers ───
+  const finishIntro = async () => {
+    setIntroOpen(false);
+    if (!userProfile?.id || userProfile.intro_seen_at) return;
+    await supabase.from("students").update({ intro_seen_at: new Date().toISOString() }).eq("id", String(userProfile.id));
+    if (refreshUserData) await refreshUserData();
+  };
+
+  const authJsonHeaders = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    return { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token || ""}` };
+  };
+
+  const openVerify = (platform: "codeforces" | "vjudge") => {
+    setVerifyPlatform(platform);
+    setVerifyHandle(String((platform === "codeforces" ? userProfile?.codeforces_handle : userProfile?.vjudge_handle) || ""));
+    setVerifyChallenge(null);
+    setVerifyMsg(null);
+  };
+
+  const startVerify = async () => {
+    if (!verifyPlatform) return;
+    setVerifyBusy(true);
+    setVerifyMsg(null);
+    try {
+      const res = await fetch("/api/verify-handle", { method: "POST", headers: await authJsonHeaders(), body: JSON.stringify({ action: "start", platform: verifyPlatform, handle: verifyHandle.trim() }) });
+      const j = await res.json();
+      if (!res.ok) { setVerifyMsg(j.error || "Could not start verification."); return; }
+      setVerifyHandle(j.handle || verifyHandle.trim());
+      setVerifyChallenge({ problem: j.problem, url: j.url, expiresAt: Date.now() + (j.expiresInMin || 15) * 60000 });
+    } catch {
+      setVerifyMsg("Network error — try again.");
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const checkVerify = async () => {
+    if (!verifyPlatform) return;
+    setVerifyBusy(true);
+    setVerifyMsg(null);
+    try {
+      const res = await fetch("/api/verify-handle", { method: "POST", headers: await authJsonHeaders(), body: JSON.stringify({ action: "check", platform: verifyPlatform }) });
+      const j = await res.json();
+      if (j.verified) {
+        setVerifyMsg("Verified ✓ — your handle is confirmed.");
+        if (refreshUserData) await refreshUserData();
+        setTimeout(() => { setVerifyPlatform(null); setVerifyChallenge(null); }, 1400);
+      } else if (j.expired) {
+        setVerifyChallenge(null);
+        setVerifyMsg(j.message || "That challenge expired — start again.");
+      } else {
+        setVerifyMsg(j.message || j.error || "Not found yet — submit and try again.");
+      }
+    } catch {
+      setVerifyMsg("Network error — try again.");
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  // Getting-started checklist (shown on the Overview until everything is done).
+  const cfVerified = !!userProfile?.cf_verified_at;
+  const vjVerified = !!userProfile?.vj_verified_at;
+  const firstSyncDone = !!stats || activity.length > 0;
+  const checklist = [
+    { id: "cf", label: "Link & verify your Codeforces handle", done: cfVerified, cta: userProfile?.codeforces_handle ? "Verify" : "Link", action: () => openVerify("codeforces") },
+    { id: "vj", label: "Link & verify your VJudge username", done: vjVerified, cta: userProfile?.vjudge_handle ? "Verify" : "Link", action: () => openVerify("vjudge") },
+    { id: "sync", label: "Run your first progress sync", done: firstSyncDone, cta: isSyncing ? "Syncing..." : "Sync now", action: () => { void handleSyncProgress(); } },
+    { id: "showcase", label: "Showcase a badge on your profile", done: myShowcased().length > 0, cta: "Pick badges", action: () => { setActiveTab("profile"); setProfileView("badges"); } },
+  ];
+  const checklistDone = checklist.filter(c => c.done).length;
+  const showChecklist = membershipLoaded && !showJoin && checklistDone < checklist.length;
+
+  // Spotlight tour steps — each points at a real element on the page.
+  const tourSteps: TourStep[] = [
+    { title: `Welcome to CPClub, ${userName?.split(" ")[0] || "there"}!`, body: "Quick 30-second tour of your dashboard. You can reopen it any time from your avatar menu → Show intro." },
+    { target: '[data-tour="rating"]', title: "Your rating ring", body: "This tracks your Codeforces rating and how far you are from the next rank. It fills up as you climb." },
+    { target: '[data-tour="streak"]', title: "Streak & weekly solves", body: "Solve at least one problem a day to keep your streak alive. Both count across Codeforces and VJudge." },
+    ...(showChecklist ? [{ target: '[data-tour="getting-started"]', title: "Start here", body: "Link and verify your handles, then run your first sync — this is what makes your progress, streaks, and badges actually count." } as TourStep] : []),
+    { target: '[data-tour="quick-tiles"]', title: "Your quick stats", body: "At a glance: your rank in your level, your next scheduled session, and how much of the season's problems you've solved." },
+    { target: '[data-tour="heatmap"]', title: "Activity heatmap", body: "Every square is a day — greener means more solved. It's the clearest picture of how consistent you've been all year." },
+    { target: '[data-tour="sheets-preview"]', title: "Sheet progress", body: "A snapshot of your training sheets with a progress ring for each. Click any to jump straight into it." },
+    { target: '[data-tour="announcements"]', title: "Announcements & what's next", body: "Coach announcements and your upcoming sessions, contests, and deadlines — right here so you never miss one." },
+    { target: '[data-tour="nav-sheets"]', title: "Training sheets", body: "That was your Overview. Use these tabs to go deeper — Sheets is your full weekly practice, and it syncs automatically." },
+    { target: '[data-tour="nav-calendar"]', title: "Schedule", body: "Sessions, contests, and sheet deadlines all live here — with a reminder on session days." },
+    { target: '[data-tour="nav-leaderboard"]', title: "Leaderboard", body: "See how you rank against everyone in your level, colored by Codeforces tier." },
+    { target: '[data-tour="nav-materials"]', title: "Materials", body: "Lecture slides, recordings, and editorials for your level, all in one place." },
+    { target: '[data-tour="profile-menu"]', title: "Profile & badges", body: "Open this menu for your Profile and Badges. Earn badges for streaks, solving, and climbing — then showcase your best three.", onBeforeStep: () => setProfileDropdownOpen(false) },
+    { title: "You're all set 🎉", body: "That's the tour. Start with the Getting started checklist, and go solve something!" },
+  ];
 
   const navItems = [
     { id: "overview", label: "Overview", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg> },
@@ -447,6 +760,7 @@ export default function StudentDashboard() {
               {navItems.map((tab) => (
                 <button
                   key={tab.id}
+                  data-tour={`nav-${tab.id}`}
                   onClick={() => setActiveTab(tab.id as typeof activeTab)}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-semibold transition-all duration-200 ${
                     activeTab === tab.id ? t.navActive : t.navInactive
@@ -461,13 +775,13 @@ export default function StudentDashboard() {
 
           <div className="flex items-center gap-3">
             <div className="hidden xl:flex items-center gap-1">
-              <a href={userProfile.codeforces_handle ? `https://codeforces.com/profile/${userProfile.codeforces_handle}` : "https://codeforces.com"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/20 hover:text-[#29ABE2] hover:bg-[#0071BC]/10 transition-all flex items-center gap-1" title="Codeforces">
+              <a href={userProfile.codeforces_handle ? `https://codeforces.com/profile/${userProfile.codeforces_handle}` : "https://codeforces.com"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/45 hover:text-[#29ABE2] hover:bg-[#0071BC]/10 transition-all flex items-center gap-1" title="Codeforces">
                 <span className="text-[#29ABE2]/40">CF</span>
               </a>
-              <a href={userProfile.vjudge_handle ? `https://vjudge.net/user/${userProfile.vjudge_handle}` : "https://vjudge.net"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/20 hover:text-[#39B54A] hover:bg-[#39B54A]/10 transition-all flex items-center gap-1" title="VJudge">
+              <a href={userProfile.vjudge_handle ? `https://vjudge.net/user/${userProfile.vjudge_handle}` : "https://vjudge.net"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/45 hover:text-[#39B54A] hover:bg-[#39B54A]/10 transition-all flex items-center gap-1" title="VJudge">
                 <span className="text-[#39B54A]/40">VJ</span>
               </a>
-              <a href={userProfile.atcoder_handle ? `https://atcoder.jp/users/${userProfile.atcoder_handle}` : "https://atcoder.jp"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/20 hover:text-[#F7931E] hover:bg-[#F7931E]/10 transition-all flex items-center gap-1" title="AtCoder">
+              <a href={userProfile.atcoder_handle ? `https://atcoder.jp/users/${userProfile.atcoder_handle}` : "https://atcoder.jp"} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-md text-[10px] font-bold tracking-wide text-smoke/45 hover:text-[#F7931E] hover:bg-[#F7931E]/10 transition-all flex items-center gap-1" title="AtCoder">
                 <span className="text-[#F7931E]/40">AC</span>
               </a>
             </div>
@@ -476,6 +790,7 @@ export default function StudentDashboard() {
 
             <div className="relative">
               <button
+                data-tour="profile-menu"
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
                 className="flex items-center gap-2.5 hover:bg-white/[0.04] rounded-lg px-2 py-1.5 transition-all"
               >
@@ -499,6 +814,28 @@ export default function StudentDashboard() {
                       <p className={`text-[11px] ${t.textFaint} truncate`}>{userProfile.email ? String(userProfile.email) : ""}</p>
                       <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-[#0071BC]/15 text-[#0071BC] text-[10px] font-bold tracking-wide">{String(userProfile.level || "LEVEL 0")}</span>
                     </div>
+                    <button
+                      onClick={() => { setActiveTab("profile"); setProfileView("profile"); setProfileDropdownOpen(false); }}
+                      className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                      Profile
+                    </button>
+                    <button
+                      onClick={() => { setActiveTab("profile"); setProfileView("badges"); setProfileDropdownOpen(false); }}
+                      className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
+                    >
+                      <span className="w-4 h-4 flex items-center justify-center text-[13px] leading-none">🏅</span>
+                      <span className="flex-1">Badges</span>
+                      {(() => { const n = earnedBadges.filter(b => b.student_id === String(userProfile?.id)).length; return n > 0 ? <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#29ABE2]/15 text-[#29ABE2]">{n}</span> : null; })()}
+                    </button>
+                    <button
+                      onClick={() => { setIntroStep(0); setIntroOpen(true); setProfileDropdownOpen(false); }}
+                      className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                      Show intro
+                    </button>
                     <button
                       onClick={() => { setShowSettings(true); setProfileDropdownOpen(false); }}
                       className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
@@ -549,274 +886,309 @@ export default function StudentDashboard() {
         )}
 
         {/* ════════════════════ OVERVIEW TAB ════════════════════ */}
-        {activeTab === "overview" && (
-          <div className="space-y-5 sm:space-y-6">
-            {/* Greeting */}
-            <div>
-              <h1 className={`text-[24px] sm:text-[32px] font-black tracking-tight leading-tight ${t.text}`}>
-                {getGreeting()}, {userName?.split(" ")[0]}
-              </h1>
-              <p className={`${t.textMuted} text-[13px] sm:text-[14px] mt-1`}>
-                {String(userProfile.level || "Level 0")} &middot; {totalSolved} problems solved this season
-              </p>
-            </div>
+        {activeTab === "overview" && showJoin && renderJoinPanel("overview")}
 
-            {/* ─── Stat Cards ─── */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {[
-                { label: "Solved", value: totalSolved, sub: `of ${totalProblems} problems`, color: "#0071BC", stat: t.statBlue, progress: totalProblems > 0 ? Math.round((totalSolved / totalProblems) * 100) : 0, icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /> },
-                { label: "Rating", value: cfRating, sub: cfRating > 0 ? "Codeforces" : "Unrated", color: "#39B54A", stat: t.statGreen, icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /> },
-                { label: "Streak", value: currentStreak, sub: `${currentStreak === 1 ? "day" : "days"} in a row`, color: "#F7931E", stat: t.statOrange, icon: <><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z" /></> },
-                { label: "Sheets", value: sheetsCompleted, sub: `${sheets.length - sheetsCompleted} remaining`, color: "#F85858", stat: t.statRed, suffix: `/${sheets.length}`, icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /> },
-              ].map((s, i) => (
-                <div key={i} className={`group ${isDark ? s.stat : s.stat} rounded-2xl p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5`}>
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${s.color}15` }}>
-                      <svg className="w-4 h-4" style={{ color: s.color }} fill="none" stroke="currentColor" viewBox="0 0 24 24">{s.icon}</svg>
-                    </div>
-                    <span className={`text-[11px] font-semibold ${t.textFaint} uppercase tracking-wider`}>{s.label}</span>
+        {activeTab === "overview" && !showJoin && (
+          <div className="space-y-5 sm:space-y-6">
+
+            {/* Past member, new season started — a warm invite back, not a lock */}
+            {membershipLoaded && !isCurrentMember && (
+              <div className={`${t.card} rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap border-[#29ABE2]/30`}>
+                <div className="flex items-center gap-3">
+                  <span className="text-[24px] leading-none">👋</span>
+                  <div>
+                    <div className={`text-[14px] font-bold ${t.text}`}>Welcome back — season {currentSeason} has started</div>
+                    <div className={`text-[12px] ${t.textMuted} mt-0.5`}>You keep everything from your past seasons. Rejoin this season to compete on the leaderboard and get the new sheets.</div>
                   </div>
-                  <div className={`text-[28px] sm:text-[32px] font-black ${t.text} leading-none`}>
-                    {s.label === "Rating" && cfRating === 0 ? (
-                      <span className={`text-xl ${t.textMuted}`}>Unrated</span>
+                </div>
+                <a href="/contact" className="text-[12px] font-bold px-4 py-2 rounded-xl bg-[#0071BC] text-white hover:bg-[#1a86d0] transition-colors">Rejoin this season &rarr;</a>
+              </div>
+            )}
+
+            {/* ═══ Getting started (until complete) ═══ */}
+            {showChecklist && (
+              <div data-tour="getting-started" className={`${t.card} rounded-2xl p-5 sm:p-6`}>
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <div>
+                    <h3 className={`text-[15px] font-bold ${t.text}`}>Getting started</h3>
+                    <p className={`text-[12px] ${t.textMuted} mt-0.5`}>Set up your account so your progress, streaks, and badges actually count.</p>
+                  </div>
+                  <span className="text-[13px] font-black text-[#29ABE2] shrink-0">{checklistDone}/{checklist.length}</span>
+                </div>
+                <div className={`w-full ${t.progressBg} rounded-full h-1.5 mb-4 overflow-hidden`}>
+                  <div className="h-full bg-[#39B54A] rounded-full transition-all duration-700" style={{ width: `${(checklistDone / checklist.length) * 100}%` }} />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {checklist.map(item => (
+                    <div key={item.id} className={`flex items-center gap-3 p-3 rounded-xl border ${item.done ? "bg-[#39B54A]/[0.06] border-[#39B54A]/25" : "bg-white/[0.03] border-white/[0.06]"}`}>
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[13px] font-black ${item.done ? "bg-[#39B54A] text-white" : "bg-white/[0.06] text-smoke/30"}`}>
+                        {item.done ? "✓" : ""}
+                      </div>
+                      <div className={`flex-1 min-w-0 text-[13px] font-bold ${item.done ? `${t.textMuted} line-through` : t.text}`}>{item.label}</div>
+                      {!item.done && (
+                        <button onClick={item.action} className="text-[12px] font-bold px-3 py-1.5 rounded-lg bg-[#0071BC] text-white hover:bg-[#1a86d0] transition-colors shrink-0">{item.cta}</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ═══ Hero band: identity · rating ring · streak ═══ */}
+            <div className={`${t.card} rounded-2xl p-5 sm:p-6 relative overflow-hidden`}>
+              <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#29ABE2]/[0.06] blur-3xl pointer-events-none" aria-hidden />
+              <div className="relative flex flex-col lg:flex-row lg:items-center gap-6">
+                {/* Identity */}
+                <div className="flex items-center gap-4 flex-1 min-w-0">
+                  <div className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-gradient-to-br from-[#29ABE2] to-[#0071BC] flex items-center justify-center text-white text-[20px] font-black shadow-lg shadow-[#0071BC]/25">
+                    {userProfile?.photo_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={String(userProfile.photo_url)} alt="" className="w-full h-full object-cover" />
                     ) : (
-                      <><AnimatedCounter value={s.value} />{s.suffix && <span className={`text-[18px] font-bold ${t.textFaint}`}>{s.suffix}</span>}</>
+                      (userName || "S").split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
                     )}
                   </div>
-                  <div className={`text-[11px] ${t.textFaint} mt-1.5`}>{s.sub}</div>
-                  {s.progress !== undefined && s.progress > 0 && (
-                    <div className={`mt-3 w-full ${t.progressBg} rounded-full h-1.5`}>
-                      <div className="h-1.5 rounded-full transition-all duration-1000" style={{ width: `${s.progress}%`, backgroundColor: s.color }} />
+                  <div className="min-w-0">
+                    <h1 className={`text-[20px] sm:text-[22px] font-black tracking-tight leading-tight ${t.text} truncate`}>
+                      {getGreeting()}, {userName?.split(" ")[0]}
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                      {tier ? (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md" style={{ backgroundColor: `${tier.color}26`, color: tier.color }}>{tier.name}</span>
+                      ) : (
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white/[0.06] ${t.textMuted}`}>Unrated</span>
+                      )}
+                      {stats ? (
+                        <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${t.textMuted}`}>
+                          <span>{String(userProfile?.level || "Level 0")}</span>
+                          <span className={t.textFaint}>&middot;</span>
+                          <span title="Unique problems solved on Codeforces (per the official Codeforces API).">
+                            <b className={t.text}>{stats.cf_solved}</b> on Codeforces
+                          </span>
+                          <span className={t.textFaint}>&middot;</span>
+                          <span title="Unique problems solved across Codeforces and VJudge, de-duplicated so shared problems aren't counted twice.">
+                            <b className={t.text}>{stats.total_solved}</b> across all judges
+                          </span>
+                        </span>
+                      ) : (
+                        <span className={`text-[12px] ${t.textMuted}`}>{String(userProfile?.level || "Level 0")} &middot; {totalSolved} solved this season</span>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
-              ))}
+
+                {/* Rating ring */}
+                <div data-tour="rating" className="flex items-center gap-4 lg:px-6 lg:border-x border-white/[0.06]">
+                  <svg width="84" height="84" viewBox="0 0 84 84" className="shrink-0" role="img" aria-label={`Rating ${cfRating || "unrated"}`}>
+                    <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
+                    <circle cx="42" cy="42" r="34" fill="none" stroke={tier ? tier.color : "#6B7280"} strokeWidth="8" strokeLinecap="round"
+                      strokeDasharray="213.6" strokeDashoffset={213.6 * (1 - tierProgress)} transform="rotate(-90 42 42)"
+                      style={{ transition: "stroke-dashoffset 1s ease-out" }} />
+                    <text x="42" y="40" textAnchor="middle" fill="#F2F0EF" fontSize="18" fontWeight="800" fontFamily="inherit">{cfRating > 0 ? cfRating : "—"}</text>
+                    <text x="42" y="55" textAnchor="middle" fill="rgba(242,240,239,0.45)" fontSize="9" fontFamily="inherit">rating</text>
+                  </svg>
+                  <div>
+                    <div className={`text-[11px] ${t.textMuted}`}>Next rank</div>
+                    <div className="text-[14px] font-bold mt-0.5" style={{ color: nextTier ? nextTier.color : "#F2F0EF" }}>{nextTier ? nextTier.name : tier ? "Max rank" : "Pupil"}</div>
+                    <div className={`text-[11px] ${t.textFaint} mt-0.5`}>{cfRating > 0 ? (nextTier ? `${ratingToGo} to go` : "You're at the top") : "Link your Codeforces"}</div>
+                  </div>
+                </div>
+
+                {/* Streak + this week */}
+                <div data-tour="streak" className="flex gap-6 sm:gap-8">
+                  <div className="text-center">
+                    <div className="flex items-center justify-center gap-1.5 text-[24px] font-black text-[#F7931E] leading-none">
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" /></svg>
+                      <AnimatedCounter value={currentStreak} />
+                    </div>
+                    <div className={`text-[11px] ${t.textMuted} mt-1.5`}>Day streak</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-[24px] font-black text-[#39B54A] leading-none"><AnimatedCounter value={solvedThisWeek} /></div>
+                    <div className={`text-[11px] ${t.textMuted} mt-1.5`}>This week</div>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* ─── Main Bento: 2/3 + 1/3 ─── */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
-
-              {/* Left Column */}
-              <div className="lg:col-span-2 flex flex-col gap-4 sm:gap-5">
-
-                {/* Next Session Hero */}
-                <div className="relative bg-gradient-to-br from-[#0071BC] via-[#2E3192] to-indigo text-white rounded-2xl p-6 sm:p-8 overflow-hidden group hover:shadow-[0_12px_40px_rgba(0,113,188,0.3)] transition-all duration-300">
-                  <div className="absolute top-0 right-0 w-[350px] h-[350px] bg-[#29ABE2]/[0.08] rounded-full blur-[80px] -translate-y-1/2 translate-x-1/4" />
-                  <div className="absolute bottom-0 left-0 w-[250px] h-[250px] bg-[#00A99D]/[0.06] rounded-full blur-[60px] translate-y-1/3 -translate-x-1/3" />
-
-                  <div className="relative z-10">
-                    <div className="flex items-center gap-2 mb-5">
-                      <div className="relative flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#39B54A] opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#39B54A]" />
-                      </div>
-                      <span className="text-[11px] text-white/50 uppercase tracking-[0.15em] font-bold">Next Session</span>
-                    </div>
-
-                    {(() => {
-                      const upcomingSession = sessions.find(s => new Date(s.session_date).getTime() >= Date.now() - 86400000);
-                      if (!upcomingSession) {
-                        return (
-                          <div className="flex items-center gap-6 py-2">
-                            <div className="w-14 h-14 rounded-2xl bg-white/[0.08] border border-white/[0.06] flex items-center justify-center shrink-0">
-                              <svg className="w-7 h-7 text-white/30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                            </div>
-                            <div>
-                              <h3 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-white/60">No upcoming sessions</h3>
-                              <p className="text-white/30 text-[13px] mt-0.5">Check the <button onClick={() => setActiveTab("calendar")} className="text-white/50 underline underline-offset-2 hover:text-white/70 transition-colors">schedule</button> for past events</p>
-                            </div>
-                          </div>
-                        );
-                      }
-                      
-                      const d = new Date(upcomingSession.session_date);
-                      return (
-                        <>
-                          <h3 className="text-[24px] sm:text-[28px] font-black tracking-tight mb-6">{upcomingSession.title}</h3>
-
-                          <div className="flex flex-wrap gap-6">
-                            {[
-                              { icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />, label: "Date", value: d.toLocaleDateString("en-US", { weekday: 'long', day: 'numeric', month: 'short' }) },
-                              { icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />, label: "Time", value: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
-                              { icon: <><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></>, label: "Room", value: upcomingSession.room_number || "TBA" },
-                            ].map((item, i) => (
-                              <div key={i} className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-lg bg-white/[0.08] flex items-center justify-center">
-                                  <svg className="w-5 h-5 text-white/65" fill="none" stroke="currentColor" viewBox="0 0 24 24">{item.icon}</svg>
-                                </div>
-                                <div>
-                                  <div className="text-[10px] font-bold text-white/30 uppercase tracking-wider">{item.label}</div>
-                                  <div className="text-[13px] font-semibold text-white/90">{item.value}</div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </>
-                      );
-                    })()}
+            {/* ═══ Quick tiles: rank · next session · season progress ═══ */}
+            <div data-tour="quick-tiles" className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+              {/* Rank */}
+              <div className={`${t.card} rounded-2xl p-5 flex items-center gap-4`}>
+                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[15px] font-black shrink-0 shadow-md shadow-[#0071BC]/25">#{myRank}</div>
+                <div className="min-w-0">
+                  <div className={`text-[11px] ${t.textMuted}`}>Your rank</div>
+                  <div className={`text-[15px] font-bold ${t.text} leading-tight`}>
+                    {typeof myRank === "number" && leaderboard.length > 1
+                      ? `Top ${Math.max(1, Math.round((myRank / leaderboard.length) * 100))}%`
+                      : typeof myRank === "number" ? "Leading your level" : "Unranked"}
                   </div>
+                  <button onClick={() => setActiveTab("leaderboard")} className="text-[11px] font-bold text-[#29ABE2] hover:underline mt-0.5">of {leaderboard.length} &middot; Full board &rarr;</button>
                 </div>
+              </div>
 
-                {/* Streak Heatmap */}
+              {/* Next session */}
+              <div className={`${t.card} rounded-2xl p-5 flex items-center gap-4`}>
+                <div className="w-12 h-12 rounded-xl bg-[#0071BC]/15 text-[#29ABE2] flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className={`text-[11px] ${t.textMuted}`}>Next session</div>
+                  {(() => {
+                    // Soonest upcoming session (sessions arrive newest-first, so sort ascending here).
+                    const upcoming = [...sessions]
+                      .filter(s => new Date(s.session_date).getTime() >= startOfTodayMs)
+                      .sort((a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime())[0];
+                    if (!upcoming) return (
+                      <>
+                        <div className={`text-[15px] font-bold ${t.text} leading-tight`}>Nothing scheduled</div>
+                        <button onClick={() => setActiveTab("calendar")} className="text-[11px] font-bold text-[#29ABE2] hover:underline mt-0.5">Open schedule &rarr;</button>
+                      </>
+                    );
+                    const d = new Date(upcoming.session_date);
+                    return (
+                      <>
+                        <div className={`text-[15px] font-bold ${t.text} leading-tight truncate`}>{upcoming.title}</div>
+                        <div className={`text-[11px] ${t.textFaint} mt-0.5 truncate`}>
+                          {d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} &middot; {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} &middot; {upcoming.room_number || "TBA"}
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* Season progress */}
+              <div className={`${t.card} rounded-2xl p-5 flex items-center gap-4`}>
+                <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0">
+                  <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+                  <circle cx="24" cy="24" r="19" fill="none" stroke="#39B54A" strokeWidth="6" strokeLinecap="round" strokeDasharray="119.4" strokeDashoffset={119.4 * (1 - (totalProblems > 0 ? Math.min(1, totalSolved / totalProblems) : 0))} transform="rotate(-90 24 24)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
+                  <text x="24" y="28" textAnchor="middle" fill="#F2F0EF" fontSize="11" fontWeight="800" fontFamily="inherit">{totalProblems > 0 ? Math.min(100, Math.round((totalSolved / totalProblems) * 100)) : 0}%</text>
+                </svg>
+                <div className="min-w-0">
+                  <div className={`text-[11px] ${t.textMuted}`}>Season progress</div>
+                  <div className={`text-[15px] font-bold ${t.text} leading-tight`}>{totalSolved} <span className={`text-[12px] font-medium ${t.textFaint}`}>/ {totalProblems} problems</span></div>
+                  <div className={`text-[11px] ${t.textFaint} mt-0.5`}>{sheetsCompleted}/{sheets.length} sheets done</div>
+                </div>
+              </div>
+            </div>
+
+            {/* ═══ Row: Activity heatmap (2/3) · Announcements (1/3) ═══ */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+              <div data-tour="heatmap" className="lg:col-span-2 min-w-0">
                 <ActivityHeatmap activity={activity} theme={theme} />
+              </div>
 
-                {/* Training Sheets Preview */}
-                <div className={`${t.card} rounded-2xl p-5 sm:p-6 ${t.cardHover} transition-all duration-200`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#0071BC]/12 flex items-center justify-center">
-                        <svg className="w-3.5 h-3.5 text-[#29ABE2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                      </div>
-                      <h3 className={`text-[14px] font-bold ${t.text}`}>Training Sheets</h3>
-                    </div>
-                    <button onClick={() => setActiveTab("sheets")} className="text-[12px] font-bold text-[#29ABE2] hover:underline">View All &rarr;</button>
+              {/* Announcements — up top where you'll see them */}
+              <div data-tour="announcements" className={`${t.card} rounded-2xl p-5 sm:p-6 flex flex-col min-h-0`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-4 h-4 text-coral" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" /></svg>
+                    <h3 className={`text-[14px] font-bold ${t.text}`}>Announcements</h3>
+                    {unreadCount > 0 && <span className="min-w-[18px] h-[18px] rounded-full bg-coral text-white text-[10px] font-bold flex items-center justify-center px-1">{unreadCount}</span>}
                   </div>
-                  <div className="space-y-3">
-                    {sheets.slice(0, 3).map((sheet) => {
+                  {unreadCount > 0 && <button onClick={handleMarkAllRead} className={`text-[10px] font-bold ${t.textFaint} hover:text-[#29ABE2] transition-colors`}>Mark read</button>}
+                </div>
+                <div className="space-y-2 flex-1 overflow-y-auto custom-scrollbar pr-1">
+                  {announcements.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full min-h-[160px] text-center">
+                      <div className="w-10 h-10 rounded-full bg-white/[0.04] flex items-center justify-center mb-2">
+                        <svg className={`w-5 h-5 ${t.textFaint}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                      </div>
+                      <p className={`text-[12px] ${t.textFaint}`}>No announcements yet</p>
+                    </div>
+                  ) : announcements.slice(0, 6).map((ann) => (
+                    <div key={ann.id} className="group p-3 rounded-xl bg-white/[0.03] border border-white/[0.05] hover:border-[#0071BC]/30 transition-colors cursor-pointer">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <h4 className={`text-[12px] font-bold truncate ${t.text} group-hover:text-[#29ABE2] transition-colors`}>{ann.title}</h4>
+                        <span className={`text-[10px] ${t.textFaint} shrink-0`}>{ann.created_at ? getTimeAgo(ann.created_at) : ""}</span>
+                      </div>
+                      <p className={`text-[11px] ${t.textMuted} line-clamp-2`}>{ann.content}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* ═══ Row: Training sheets (2/3) · Upcoming (1/3) ═══ */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+              {/* Training sheets — progress rings */}
+              <div data-tour="sheets-preview" className={`lg:col-span-2 ${t.card} rounded-2xl p-5 sm:p-6`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-4 h-4 text-[#29ABE2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <h3 className={`text-[14px] font-bold ${t.text}`}>Training sheets</h3>
+                    <span className={`text-[11px] ${t.textFaint}`}>{sheetsCompleted}/{sheets.length} done</span>
+                  </div>
+                  <button onClick={() => setActiveTab("sheets")} className="text-[12px] font-bold text-[#29ABE2] hover:underline">View all &rarr;</button>
+                </div>
+                {sheets.length === 0 ? (
+                  <div className={`text-[13px] ${t.textFaint} py-4 text-center`}>No sheets assigned yet</div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {sheets.slice(0, 4).map((sheet) => {
                       const prog = sheetProgress.find(p => p.sheet_id === sheet.id);
                       const solved = prog ? prog.solved_count : 0;
                       const total = sheet.total_problems || 1;
                       const pct = Math.min(100, Math.round((solved / total) * 100));
+                      const color = pct === 100 ? "#39B54A" : pct >= 50 ? "#F7931E" : "#29ABE2";
                       return (
-                        <div key={sheet.id} className="flex items-center gap-4 group cursor-pointer" onClick={() => window.open(sheet.link, "_blank")}>
-                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-[12px] font-black shrink-0 ${pct === 100 ? "bg-[#39B54A]/12 text-[#39B54A]" : isDark ? "bg-white/[0.04] text-smoke/25" : "bg-gray-100 text-gray-400"}`}>
-                            {pct === 100 ? <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg> : `${pct}%`}
+                        <button key={sheet.id} onClick={() => window.open(sheet.link, "_blank", "noopener,noreferrer")}
+                          className="flex items-center gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.05] hover:border-[#0071BC]/40 hover:bg-white/[0.05] transition-all text-left">
+                          <svg width="52" height="52" viewBox="0 0 52 52" className="shrink-0">
+                            <circle cx="26" cy="26" r="21" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+                            <circle cx="26" cy="26" r="21" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray="131.9" strokeDashoffset={131.9 * (1 - pct / 100)} transform="rotate(-90 26 26)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
+                            <text x="26" y="30" textAnchor="middle" fill="#F2F0EF" fontSize="11" fontWeight="800" fontFamily="inherit">{pct}%</text>
+                          </svg>
+                          <div className="min-w-0">
+                            <div className={`text-[13px] font-bold ${t.text} truncate`}>{sheet.name}</div>
+                            <div className={`text-[11px] ${t.textFaint} mt-0.5`}>{sheet.topic} &middot; {solved} / {total}</div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <div className={`text-[13px] font-bold ${t.text} truncate group-hover:text-[#0071BC] transition-colors`}>{sheet.name}</div>
-                            <div className={`text-[11px] ${t.textFaint}`}>{sheet.topic} &middot; {solved}/{total}</div>
-                          </div>
-                          <div className={`w-20 ${t.progressBg} rounded-full h-1.5 hidden sm:block`}>
-                            <div className={`h-1.5 rounded-full transition-all ${pct === 100 ? "bg-[#39B54A]" : pct > 50 ? "bg-[#0071BC]" : isDark ? "bg-white/15" : "bg-gray-300"}`} style={{ width: `${pct}%` }} />
-                          </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Right Sidebar */}
-              <div className="flex flex-col gap-4 sm:gap-5">
-
-                {/* Announcements */}
-                <div className={`${t.card} rounded-2xl p-5 sm:p-6 ${t.cardHover} transition-all duration-200`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-coral/12 flex items-center justify-center">
-                        <svg className="w-3.5 h-3.5 text-coral" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" /></svg>
-                      </div>
-                      <h3 className={`text-[14px] font-bold ${t.text}`}>Announcements</h3>
-                      {unreadCount > 0 && (
-                        <span className="min-w-[18px] h-[18px] rounded-full bg-coral text-white text-[10px] font-bold flex items-center justify-center px-1">{unreadCount}</span>
-                      )}
-                    </div>
-                    {unreadCount > 0 && (
-                      <button onClick={handleMarkAllRead} className="text-[10px] font-bold text-smoke/20 hover:text-[#29ABE2] transition-colors">Mark read</button>
-                    )}
+              {/* Upcoming */}
+              <div className={`${t.card} rounded-2xl p-5 sm:p-6 flex flex-col`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-4 h-4 text-[#29ABE2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    <h3 className={`text-[14px] font-bold ${t.text}`}>Upcoming</h3>
                   </div>
-                  <div className="space-y-2.5">
-                    {announcements.length === 0 ? (
-                      <div className="text-center py-6">
-                        <div className="w-10 h-10 rounded-full bg-white/[0.03] flex items-center justify-center mx-auto mb-2">
-                          <svg className="w-5 h-5 text-smoke/10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
-                        </div>
-                        <p className="text-[11px] text-smoke/15">No announcements yet</p>
-                      </div>
-                    ) : (
-                      announcements.slice(0, 4).map((ann) => (
-                        <div
-                          key={ann.id}
-                          className="group p-3 rounded-xl transition-all cursor-pointer bg-[#0071BC]/[0.08] border border-[#0071BC]/20 hover:bg-[#0071BC]/[0.12]"
-                        >
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="w-1.5 h-1.5 rounded-full bg-[#29ABE2] shrink-0" />
-                            <span className="text-[10px] text-smoke/15">{ann.created_at ? getTimeAgo(ann.created_at) : ""}</span>
-                          </div>
-                          <h4 className="text-[12px] font-bold truncate text-smoke/80 group-hover:text-[#29ABE2] transition-colors">{ann.title}</h4>
-                          <p className="text-[11px] text-smoke/20 line-clamp-2 mt-0.5">{ann.content}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                  <button onClick={() => setActiveTab("calendar")} className="text-[11px] font-bold text-[#29ABE2] hover:underline">All &rarr;</button>
                 </div>
-
-                {/* Upcoming Schedule */}
-                <div className={`${t.card} rounded-2xl p-5 sm:p-6 ${t.cardHover} transition-all duration-200`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#0071BC]/12 flex items-center justify-center">
-                        <svg className="w-3.5 h-3.5 text-[#29ABE2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                <div className="space-y-2 flex-1">
+                  {(() => {
+                    const sessionEvents = sessions.map(s => ({ id: s.id, title: s.title, date: s.session_date, time: new Date(s.session_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), type: s.session_type.toLowerCase() === "contest" ? "contest" : "lecture" }));
+                    const sheetEvents = sheets.filter(s => s.deadline).map(s => ({ id: s.id + "-deadline", title: `Deadline: ${s.name}`, date: s.deadline!, time: new Date(s.deadline!).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), type: "deadline" }));
+                    const extEvents = externalContests.map(c => ({ id: c.id, title: c.title, date: c.date, time: c.time, type: c.type }));
+                    const allEvents = [...sessionEvents, ...sheetEvents, ...extEvents]
+                      .filter(e => new Date(e.date).getTime() >= startOfTodayMs)
+                      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+                      .slice(0, 5);
+                    if (allEvents.length === 0) return (
+                      <div className="flex flex-col items-center justify-center h-full min-h-[120px] text-center">
+                        <p className={`text-[12px] ${t.textFaint}`}>Nothing scheduled</p>
                       </div>
-                      <h3 className={`text-[14px] font-bold ${t.text}`}>Upcoming</h3>
-                    </div>
-                    <button onClick={() => setActiveTab("calendar")} className="text-[11px] font-bold text-[#29ABE2] hover:underline">All &rarr;</button>
-                  </div>
-                  <div className="space-y-2">
-                    {(() => {
-                      const sessionEvents = sessions.map(s => ({
-                        id: s.id,
-                        title: s.title,
-                        date: s.session_date,
-                        time: new Date(s.session_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                        type: s.session_type.toLowerCase() === "contest" ? "contest" : "lecture"
-                      }));
-                      const sheetEvents = sheets.filter(s => s.deadline).map(s => ({
-                        id: s.id + "-deadline",
-                        title: `Deadline: ${s.name}`,
-                        date: s.deadline!,
-                        time: new Date(s.deadline!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                        type: "deadline"
-                      }));
-                      const extEvents = externalContests.map(c => ({
-                        id: c.id,
-                        title: c.title,
-                        date: c.date,
-                        time: c.time,
-                        type: c.type
-                      }));
-                      const allEvents = [...sessionEvents, ...sheetEvents, ...extEvents]
-                        .filter(e => new Date(e.date).getTime() >= Date.now() - 86400000)
-                        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-                        .slice(0, 4);
-                        
-                      return allEvents.map((ev) => {
-                        let c = getEventColor(ev.type);
-                        if (ev.type === "codeforces") c = { bg: "bg-[#1f8acb]/10", border: "border-[#1f8acb]/20", dot: "bg-[#1f8acb]", text: "text-[#1f8acb]" };
-                        if (ev.type === "atcoder") c = { bg: "bg-gray-800", border: "border-gray-600", dot: "bg-white", text: "text-white" };
-
-                        return (
-                          <div key={ev.id} className={`flex items-center gap-3 p-3 rounded-xl ${c.bg} border ${c.border} transition-all hover:-translate-y-0.5`}>
-                            <div className={`w-2 h-2 rounded-full ${c.dot} shrink-0`} />
-                            <div className="min-w-0 flex-1">
-                              <div className={`text-[12px] font-bold ${c.text} truncate`}>{ev.title}</div>
-                              <div className="text-[10px] text-smoke/20">{new Date(ev.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })} &middot; {ev.time}</div>
-                            </div>
+                    );
+                    return allEvents.map((ev) => {
+                      let c = getEventColor(ev.type);
+                      if (ev.type === "codeforces") c = { bg: "bg-[#1f8acb]/10", border: "border-[#1f8acb]/20", dot: "bg-[#1f8acb]", text: "text-[#5CC4EE]" };
+                      if (ev.type === "atcoder") c = { bg: "bg-white/[0.04]", border: "border-white/[0.08]", dot: "bg-white", text: "text-white" };
+                      return (
+                        <div key={ev.id} className={`flex items-center gap-3 p-3 rounded-xl ${c.bg} border ${c.border}`}>
+                          <div className={`w-2 h-2 rounded-full ${c.dot} shrink-0`} />
+                          <div className="min-w-0 flex-1">
+                            <div className={`text-[12px] font-bold ${c.text} truncate`}>{ev.title}</div>
+                            <div className={`text-[10px] ${t.textFaint}`}>{new Date(ev.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })} &middot; {ev.time}</div>
                           </div>
-                        );
-                      });
-                    })()}
-                  </div>
-                </div>
-
-                {/* Leaderboard Snippet */}
-                <div className={`${t.card} rounded-2xl p-5 sm:p-6 ${t.cardHover} transition-all duration-200`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#F7931E]/12 flex items-center justify-center">
-                        <svg className="w-3.5 h-3.5 text-[#F7931E]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>
-                      </div>
-                      <h3 className={`text-[14px] font-bold ${t.text}`}>Your Rank</h3>
-                    </div>
-                    <button onClick={() => setActiveTab("leaderboard")} className="text-[11px] font-bold text-[#29ABE2] hover:underline">Full Board &rarr;</button>
-                  </div>
-                  <div className={`flex items-center gap-4 p-4 rounded-xl ${isDark ? "bg-gradient-to-r from-[#0071BC]/10 to-[#2E3192]/5 border border-[#0071BC]/15" : "bg-blue-50 border border-blue-100"}`}>
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[18px] font-black shadow-md shadow-[#0071BC]/20">#{myRank}</div>
-                    <div>
-                      <div className={`text-[14px] font-bold ${t.text}`}>{userName}</div>
-                      <div className={`text-[11px] ${t.textFaint}`}>Rating: {cfRating} &middot; {totalSolved} solved</div>
-                    </div>
-                  </div>
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               </div>
             </div>
@@ -824,202 +1196,403 @@ export default function StudentDashboard() {
         )}
 
         {/* ════════════════════ SHEETS TAB ════════════════════ */}
-        {activeTab === "sheets" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {activeTab === "sheets" && showJoin && renderJoinPanel("sheets")}
+        {activeTab === "sheets" && !showJoin && (
+          <div className="space-y-5 sm:space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <h1 className={`text-[24px] sm:text-[28px] font-black tracking-tight ${t.text}`}>Training Sheets</h1>
-                <p className={`${t.textMuted} text-[14px] mt-1`}>{sheetsCompleted} of {sheets.length} sheets completed &middot; {totalSolved} total problems solved</p>
+                <h1 className={`text-[24px] sm:text-[28px] font-black tracking-tight ${t.text}`}>Training sheets</h1>
+                <p className={`${t.textMuted} text-[13px] mt-1`}>{sheetsCompleted} of {sheets.length} completed &middot; {totalSolved} problems solved</p>
               </div>
-              <button 
+              <button
                 onClick={handleSyncProgress}
                 disabled={isSyncing}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 bg-[#0071BC] text-white rounded-xl font-bold text-[13px] hover:bg-[#29ABE2] transition-colors disabled:opacity-50 shrink-0 shadow-lg shadow-[#0071BC]/20"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0071BC] text-white rounded-xl font-bold text-[13px] hover:bg-[#1a86d0] transition-colors disabled:opacity-50 shrink-0"
               >
                 <svg className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                {isSyncing ? "Syncing Progress..." : "Sync VJudge Progress"}
+                {isSyncing ? "Syncing..." : "Sync progress"}
               </button>
             </div>
 
-            <div className="grid gap-4">
-              {sheets.map((sheet) => {
-                const prog = sheetProgress.find(p => p.sheet_id === sheet.id);
-                const solved = prog ? prog.solved_count : 0;
-                const total = sheet.total_problems || 1;
-                const pct = Math.min(100, Math.round((solved / total) * 100));
-                const isComplete = pct === 100;
-                return (
-                  <div key={sheet.id} className={`${t.card} rounded-2xl p-4 sm:p-5 group ${t.cardHover} transition-all duration-200 relative hover:-translate-y-0.5`}>
-                    {sheet.vjudge_contest_id && (
-                      <div className="absolute top-0 right-0 translate-x-2 -translate-y-2">
-                        <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider bg-gradient-to-r from-emerald-500/20 to-emerald-400/10 text-emerald-400 border border-emerald-500/20 shadow-lg backdrop-blur-md">VJudge Group</span>
-                      </div>
-                    )}
-                    {sheet.codeforces_contest_id && (
-                      <div className="absolute top-0 right-0 translate-x-2 -translate-y-2">
-                        <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider bg-gradient-to-r from-blue-500/20 to-blue-400/10 text-blue-400 border border-blue-500/20 shadow-lg backdrop-blur-md">Codeforces Group</span>
-                      </div>
-                    )}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 mt-1">
-                      <div className="flex items-center gap-4 cursor-pointer" onClick={() => window.open(sheet.link, "_blank")}>
-                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-[14px] font-black shrink-0 transition-colors ${isComplete ? "bg-[#39B54A]/20 text-[#39B54A]" : "bg-white/[0.04] text-smoke/25 group-hover:bg-[#0071BC]/10 group-hover:text-[#29ABE2]"}`}>
-                          {isComplete ? <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg> : `${pct}%`}
-                        </div>
-                        <div>
-                          <h3 className={`text-[15px] font-bold ${t.text} group-hover:text-[#0071BC] transition-colors`}>{sheet.name}</h3>
-                          <p className={`text-[12px] ${t.textFaint}`}>{sheet.topic}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className={`text-[20px] font-black ${t.text}`}>{solved}<span className={t.textFaint}>/{total}</span></div>
-                        <div className={`text-[11px] font-bold ${isComplete ? "text-[#39B54A]" : t.textFaint}`}>{isComplete ? "Completed" : `${total - solved} remaining`}</div>
-                      </div>
-                    </div>
-                    <div className="w-full bg-white/[0.06] rounded-full h-2.5 overflow-hidden">
-                      <div className={`h-2.5 rounded-full transition-all duration-700 relative ${isComplete ? "bg-gradient-to-r from-[#39B54A] to-[#39B54A]/70" : pct > 50 ? "bg-gradient-to-r from-[#0071BC] to-[#29ABE2]" : "bg-gradient-to-r from-white/10 to-white/20"}`} style={{ width: `${pct}%` }}>
-                        {pct > 0 && <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-[shimmer_2s_infinite]" style={{ backgroundSize: '200% 100%' }} />}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            {/* Summary strip */}
+            <div className="grid grid-cols-3 gap-3 sm:gap-4">
+              <div className={`${t.card} rounded-2xl p-4 sm:p-5`}>
+                <div className={`text-[11px] ${t.textMuted}`}>Completed</div>
+                <div className={`text-[24px] font-black ${t.text} leading-none mt-1.5`}>{sheetsCompleted}<span className={`text-[14px] font-bold ${t.textFaint}`}>/{sheets.length}</span></div>
+              </div>
+              <div className={`${t.card} rounded-2xl p-4 sm:p-5`}>
+                <div className={`text-[11px] ${t.textMuted}`}>Problems solved</div>
+                <div className={`text-[24px] font-black ${t.text} leading-none mt-1.5`}>{totalSolved}<span className={`text-[14px] font-bold ${t.textFaint}`}>/{totalProblems}</span></div>
+              </div>
+              <div className={`${t.card} rounded-2xl p-4 sm:p-5 flex items-center gap-3`}>
+                <svg width="44" height="44" viewBox="0 0 44 44" className="shrink-0">
+                  <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
+                  <circle cx="22" cy="22" r="17" fill="none" stroke="#39B54A" strokeWidth="5" strokeLinecap="round" strokeDasharray="106.8" strokeDashoffset={106.8 * (1 - (totalProblems > 0 ? Math.min(1, totalSolved / totalProblems) : 0))} transform="rotate(-90 22 22)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
+                </svg>
+                <div>
+                  <div className={`text-[11px] ${t.textMuted}`}>Overall</div>
+                  <div className={`text-[20px] font-black ${t.text} leading-none mt-1`}>{totalProblems > 0 ? Math.min(100, Math.round((totalSolved / totalProblems) * 100)) : 0}%</div>
+                </div>
+              </div>
             </div>
+
+            {/* Sheet cards */}
+            {sheets.length === 0 ? (
+              <div className={`${t.card} rounded-2xl py-16 text-center`}>
+                <div className="w-12 h-12 rounded-full bg-white/[0.04] flex items-center justify-center mx-auto mb-3">
+                  <svg className={`w-6 h-6 ${t.textFaint}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                </div>
+                <p className={`text-[14px] font-bold ${t.text}`}>No sheets yet</p>
+                <p className={`text-[12px] ${t.textFaint} mt-1`}>Your coach hasn&apos;t assigned any training sheets for your level.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                {sheets.map((sheet) => {
+                  const prog = sheetProgress.find(p => p.sheet_id === sheet.id);
+                  const solved = prog ? prog.solved_count : 0;
+                  const total = sheet.total_problems || 1;
+                  const pct = Math.min(100, Math.round((solved / total) * 100));
+                  const isComplete = pct === 100;
+                  const color = isComplete ? "#39B54A" : pct >= 50 ? "#F7931E" : "#29ABE2";
+                  const platform = sheet.vjudge_contest_id ? "VJudge" : sheet.codeforces_contest_id ? "Codeforces" : null;
+                  return (
+                    <div key={sheet.id} className={`${t.card} rounded-2xl p-5 flex flex-col ${t.cardHover} transition-all duration-200 hover:-translate-y-0.5`}>
+                      <div className="flex items-start gap-4">
+                        <svg width="56" height="56" viewBox="0 0 56 56" className="shrink-0">
+                          <circle cx="28" cy="28" r="22" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+                          <circle cx="28" cy="28" r="22" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray="138.2" strokeDashoffset={138.2 * (1 - pct / 100)} transform="rotate(-90 28 28)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
+                          {isComplete ? (
+                            <path d="M19 28l6 6 12-12" fill="none" stroke="#39B54A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                          ) : (
+                            <text x="28" y="32" textAnchor="middle" fill="#F2F0EF" fontSize="12" fontWeight="800" fontFamily="inherit">{pct}%</text>
+                          )}
+                        </svg>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h3 className={`text-[15px] font-bold ${t.text} truncate`}>{sheet.name}</h3>
+                              <p className={`text-[12px] ${t.textFaint} truncate`}>{sheet.topic}</p>
+                            </div>
+                            {platform && (
+                              <span className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold ${platform === "VJudge" ? "bg-[#39B54A]/15 text-[#39B54A]" : "bg-[#0071BC]/15 text-[#29ABE2]"}`}>{platform}</span>
+                            )}
+                          </div>
+                          <div className="mt-3 flex items-center justify-between">
+                            <span className={`text-[18px] font-black ${t.text} leading-none`}>{solved}<span className={`text-[13px] font-bold ${t.textFaint}`}>/{total}</span></span>
+                            <span className="text-[11px] font-bold" style={{ color: isComplete ? "#39B54A" : undefined }}>
+                              {isComplete ? "Completed" : <span className={t.textFaint}>{total - solved} remaining</span>}
+                            </span>
+                          </div>
+                          <div className={`mt-2 w-full ${t.progressBg} rounded-full h-1.5 overflow-hidden`}>
+                            <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: color }} />
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => window.open(sheet.link, "_blank", "noopener,noreferrer")}
+                        className={`mt-4 w-full py-2 rounded-xl text-[12px] font-bold border border-white/[0.08] ${t.textMuted} hover:text-[#29ABE2] hover:border-[#0071BC]/40 hover:bg-[#0071BC]/[0.06] transition-colors`}
+                      >
+                        Open sheet &rarr;
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
 
         {/* ════════════════════ LEADERBOARD TAB ════════════════════ */}
-        {activeTab === "leaderboard" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h1 className={`text-[24px] sm:text-[28px] font-black tracking-tight ${t.text}`}>Leaderboard</h1>
-                <p className={`${t.textMuted} text-[14px] mt-1`}>Sorted by Codeforces Rating &middot; Your rank: #{myRank}</p>
-              </div>
+        {activeTab === "leaderboard" && showJoin && renderJoinPanel("leaderboard")}
+        {activeTab === "leaderboard" && !showJoin && (
+          <div className="space-y-5 sm:space-y-6">
+            <div>
+              <h1 className={`text-[24px] sm:text-[28px] font-black tracking-tight ${t.text}`}>Leaderboard</h1>
+              <p className={`${t.textMuted} text-[13px] mt-1`}>{String(userProfile.level || "Level 0")} &middot; ranked by Codeforces rating &middot; you&apos;re #{myRank} of {leaderboard.length}</p>
             </div>
 
-            {(() => {
-              const top3 = [leaderboard[1], leaderboard[0], leaderboard[2]];
-              
-              return (
-                <>
-                  {/* Top 3 Podium */}
-                  <div className="grid grid-cols-3 gap-3 sm:gap-4 max-w-2xl mx-auto">
-                    {top3.map((entry, idx) => {
-                      if (!entry) return <div key={`empty-${idx}`} />;
-                      const heights = ["h-28", "h-36", "h-24"];
-                      const colors = [
-                        "from-gray-400 to-gray-500",
-                        "from-amber-300 to-amber-500",
-                        "from-amber-700 to-amber-900"
-                      ];
-                      const bgScale = ["scale-95 opacity-50", "scale-110 opacity-100 shadow-[0_0_40px_rgba(251,191,36,0.3)]", "scale-90 opacity-40"];
-                      const ringColors = ["ring-gray-400/50", "ring-amber-400 border-[3px] border-amber-200", "ring-amber-800/50"];
-                      
-                      return (
-                        <div key={entry.id || idx} className="flex flex-col items-center justify-end relative z-10 group">
-                          <div className="flex flex-col items-center mb-3">
-                            <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-dark-elevated shadow-xl overflow-hidden mb-2 ${ringColors[idx]} transition-transform duration-500 group-hover:-translate-y-2 relative`}>
-                              <div className="absolute inset-0 bg-gradient-to-br from-[#0071BC]/20 to-[#29ABE2]/20 flex items-center justify-center font-black text-xl text-smoke">
-                                {entry.photo_url ? (
-                                  <img src={entry.photo_url} alt={entry.name} className="w-full h-full object-cover" />
-                                ) : (
-                                  entry.name.charAt(0).toUpperCase()
-                                )}
-                              </div>
-                            </div>
-                            <span className="text-[12px] sm:text-[14px] font-bold text-smoke text-center line-clamp-1 w-full max-w-[100px]">{entry.name}</span>
-                            <span className="text-[10px] sm:text-[12px] font-mono font-medium text-amber-400">{entry.points || "Unrated"}</span>
-                          </div>
-                          
-                          <div className={`w-full ${heights[idx]} bg-gradient-to-t ${colors[idx]} rounded-t-xl relative overflow-hidden flex items-start justify-center pt-2 sm:pt-4 ${bgScale[idx]}`}>
-                            <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] mix-blend-overlay opacity-20" />
-                            <span className="text-xl sm:text-2xl font-black text-white/90 drop-shadow-md">
-                              {idx === 0 ? "2" : idx === 1 ? "1" : "3"}
-                            </span>
-                          </div>
+            {leaderboard.length === 0 ? (
+              <div className={`${t.card} rounded-2xl py-16 text-center`}>
+                <p className={`text-[14px] font-bold ${t.text}`}>No rankings yet</p>
+                <p className={`text-[12px] ${t.textFaint} mt-1`}>Standings appear once students in your level link a Codeforces handle.</p>
+              </div>
+            ) : (
+              <>
+                {/* Podium — top 3 */}
+                <div className="grid grid-cols-3 gap-3 sm:gap-4 items-end">
+                  {[leaderboard[1], leaderboard[0], leaderboard[2]].map((entry: any, idx: number) => {
+                    if (!entry) return <div key={`empty-${idx}`} />;
+                    const place = idx === 0 ? 2 : idx === 1 ? 1 : 3;
+                    const accent = place === 1 ? "#F7931E" : place === 2 ? "#B8C0CC" : "#C98B5A";
+                    const tr = tierFor(Number(entry.points) || 0);
+                    const isMe = entry.id === userProfile.id;
+                    return (
+                      <div
+                        key={entry.id || idx}
+                        className={`${t.card} rounded-2xl p-4 sm:p-5 flex flex-col items-center text-center ${place === 1 ? "sm:pb-7" : ""} ${isMe ? "ring-1 ring-[#0071BC]/50" : ""}`}
+                      >
+                        <div className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-black mb-3" style={{ backgroundColor: `${accent}26`, color: accent }}>{place}</div>
+                        <div className={`${place === 1 ? "w-16 h-16 sm:w-20 sm:h-20" : "w-14 h-14 sm:w-16 sm:h-16"} rounded-full overflow-hidden bg-gradient-to-br from-[#0071BC]/30 to-[#29ABE2]/30 flex items-center justify-center font-black text-xl text-smoke`} style={{ border: `2px solid ${accent}` }}>
+                          {entry.photo_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={entry.photo_url} alt={entry.name} className="w-full h-full object-cover" />
+                          ) : (
+                            entry.name.charAt(0).toUpperCase()
+                          )}
                         </div>
-                      );
-                    })}
-                  </div>
+                        <div className={`mt-3 text-[13px] sm:text-[14px] font-bold ${t.text} truncate w-full`}>{entry.name}{isMe ? " (You)" : ""}</div>
+                        {/* Game-style showcase medallions */}
+                        <div className="flex items-center justify-center gap-1.5 mt-2.5 min-h-[32px]">
+                          {badgesFor(entry.id).map(b => (
+                            <span
+                              key={b.id}
+                              title={b.name}
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-[16px] leading-none bg-white/[0.06] ring-1 ring-white/[0.12]"
+                              style={{ boxShadow: `0 0 0 2px ${accent}40, 0 4px 10px -4px ${accent}66` }}
+                            >
+                              {b.icon}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="text-[15px] font-mono font-bold mt-0.5" style={{ color: tr ? tr.color : "rgba(242,240,239,0.35)" }}>{entry.points || "Unrated"}</div>
+                        {tr && <div className="text-[10px] font-bold mt-0.5" style={{ color: tr.color }}>{tr.name}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
 
-                  {/* Full Table */}
-                  <div className={`${t.card} rounded-2xl overflow-hidden mt-8`}>
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className={`border-b ${t.tableBorder}`}>
-                            <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider w-12`}>#</th>
-                            <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>Name</th>
-                            <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider hidden sm:table-cell`}>Handle</th>
-                            <th className={`text-right px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>Rating</th>
-                          </tr>
-                        </thead>
-                        <tbody className={`divide-y ${t.tableRowAlt}`}>
-                          {leaderboard.map((student: any, idx: number) => {
-                            const isMe = student.id === userProfile.id;
-                            return (
-                              <tr key={student.id} className={`${t.tableRowHover} transition-colors ${isMe ? (isDark ? 'bg-[#0071BC]/5' : 'bg-blue-50') : ''}`}>
-                                <td className="px-5 py-4">
-                                  <span className={`text-[13px] font-black ${idx < 3 ? 'text-amber-400' : 'text-smoke/30'}`}>
-                                    #{idx + 1}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-4">
-                                  <div className="flex items-center gap-3">
-                                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold overflow-hidden ${isMe ? 'bg-[#0071BC]/20 text-[#29ABE2]' : 'bg-dark-bg text-smoke/50'}`}>
-                                      {student.photo_url ? (
-                                        <img src={student.photo_url} alt={student.name} className="w-full h-full object-cover" />
-                                      ) : (
-                                        student.name.charAt(0).toUpperCase()
-                                      )}
-                                    </div>
-                                    <span className={`text-[13px] font-bold ${isMe ? 'text-[#0071BC]' : t.text}`}>
-                                      {student.name} {isMe && "(You)"}
-                                    </span>
+                {/* Full table */}
+                <div className={`${t.card} rounded-2xl overflow-hidden`}>
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className={`border-b ${t.tableBorder}`}>
+                          <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider w-14`}>#</th>
+                          <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>Student</th>
+                          <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider hidden sm:table-cell`}>Handle</th>
+                          <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider hidden md:table-cell`}>Rank</th>
+                          <th className={`text-right px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>Rating</th>
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y ${t.tableRowAlt}`}>
+                        {leaderboard.map((student: any, idx: number) => {
+                          const isMe = student.id === userProfile.id;
+                          const tr = tierFor(Number(student.points) || 0);
+                          const placeColor = idx === 0 ? "#F7931E" : idx === 1 ? "#B8C0CC" : idx === 2 ? "#C98B5A" : undefined;
+                          return (
+                            <tr key={student.id} className={`${t.tableRowHover} transition-colors ${isMe ? "bg-[#0071BC]/10" : ""}`}>
+                              <td className="px-5 py-3.5">
+                                <span className={`text-[13px] font-black ${placeColor ? "" : t.textFaint}`} style={placeColor ? { color: placeColor } : undefined}>#{idx + 1}</span>
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <div className="flex items-center gap-3">
+                                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0 ${isMe ? "bg-[#0071BC]/25 text-[#29ABE2]" : "bg-white/[0.06] text-smoke/60"}`}>
+                                    {student.photo_url ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img src={student.photo_url} alt={student.name} className="w-full h-full object-cover" />
+                                    ) : (
+                                      student.name.charAt(0).toUpperCase()
+                                    )}
                                   </div>
-                                </td>
-                                <td className={`px-5 py-4 hidden sm:table-cell text-[12px] font-medium ${t.textMuted}`}>
-                                  {student.codeforces_handle || "—"}
-                                </td>
-                                <td className="px-5 py-4 text-right">
-                                  <span className={`text-[13px] font-mono font-bold ${student.points > 0 ? 'text-amber-400' : 'text-smoke/20'}`}>
-                                    {student.points || "Unrated"}
+                                  <span className={`text-[13px] font-bold ${isMe ? "text-[#29ABE2]" : t.text}`}>
+                                    {student.name}{isMe ? " (You)" : ""}
                                   </span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                                  <span className="flex items-center gap-0.5">
+                                    {badgesFor(student.id).slice(0, 4).map(b => <span key={b.id} title={b.name} className="text-[11px] leading-none">{b.icon}</span>)}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className={`px-5 py-3.5 hidden sm:table-cell text-[12px] font-mono ${t.textMuted}`}>{student.codeforces_handle || "—"}</td>
+                              <td className="px-5 py-3.5 hidden md:table-cell">
+                                {tr ? (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md" style={{ backgroundColor: `${tr.color}26`, color: tr.color }}>{tr.name}</span>
+                                ) : (
+                                  <span className={`text-[10px] ${t.textFaint}`}>Unrated</span>
+                                )}
+                              </td>
+                              <td className="px-5 py-3.5 text-right">
+                                <span className="text-[13px] font-mono font-bold" style={{ color: tr ? tr.color : "rgba(242,240,239,0.25)" }}>{student.points || "—"}</span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                </>
-              );
-            })()}
+                </div>
+              </>
+            )}
           </div>
         )}
 
         {/* ════════════════════ MATERIALS TAB ════════════════════ */}
-        {activeTab === "materials" && (
-          <div className="space-y-6">
+        {activeTab === "materials" && showJoin && renderJoinPanel("materials")}
+        {activeTab === "materials" && !showJoin && (
+          <div className="space-y-5 sm:space-y-6">
             <div>
               <h1 className={`text-[24px] sm:text-[28px] font-black tracking-tight ${t.text}`}>Materials</h1>
-              <p className={`${t.textMuted} text-[14px] mt-1`}>Lecture slides, recordings, editorials, and resources for {String(userProfile.level || "Level 0")}</p>
+              <p className={`${t.textMuted} text-[13px] mt-1`}>Slides, recordings, editorials, and resources for {String(userProfile.level || "Level 0")}</p>
             </div>
+            <DriveUI isCoach={false} userLevel={String(userProfile.level || "Level 0")} />
+          </div>
+        )}
+        {/* ════════════════════ PROFILE TAB ════════════════════ */}
+        {activeTab === "profile" && (
+          <div className="space-y-5 sm:space-y-6">
+            {profileView === "profile" ? (
+              <ProfilePage />
+            ) : showJoin ? (
+              renderJoinPanel("badges")
+            ) : (
+              (() => {
+                const me = String(userProfile?.id);
+                const isEarned = (id: string) => earnedBadges.some(b => b.student_id === me && b.achievement_id === id);
+                const earnedDefs = achievementDefs.filter(d => isEarned(d.id));
+                const lockedDefs = achievementDefs.filter(d => !isEarned(d.id));
+                return (
+                  <div className="space-y-5 sm:space-y-6">
+                    {/* Earned badges */}
+                    <div className={`${t.card} rounded-2xl p-5 sm:p-6`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[16px] leading-none">🏅</span>
+                          <h3 className={`text-[14px] font-bold ${t.text}`}>Earned badges</h3>
+                          <span className={`text-[11px] ${t.textFaint}`}>{earnedDefs.length}/{achievementDefs.length}</span>
+                        </div>
+                        <span className={`text-[12px] ${t.textMuted}`}>
+                          Showcase up to 3 badges (★) — they appear on your profile and the leaderboard &middot;{" "}
+                          <span className="font-bold text-[#F7931E]">{myShowcased().length}/{MAX_SHOWCASE} showcased</span>
+                        </span>
+                      </div>
+                      {earnedDefs.length === 0 ? (
+                        <div className="text-center py-10">
+                          <div className="text-[32px] leading-none mb-2 grayscale opacity-40">🏅</div>
+                          <p className={`text-[13px] font-bold ${t.text}`}>No badges yet</p>
+                          <p className={`text-[12px] ${t.textFaint} mt-1`}>Solve problems, keep a streak, and finish sheets — badges unlock on your next progress sync.</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                          {earnedDefs.map((d) => {
+                            const mine = earnedBadges.find(b => b.student_id === me && b.achievement_id === d.id);
+                            const slot = mine?.showcase_order ?? null;
+                            const showcaseFull = slot == null && myShowcased().length >= MAX_SHOWCASE;
+                            return (
+                              <div key={d.id} title={d.description} className="relative rounded-xl p-5 border bg-white/[0.05] border-[#29ABE2]/40 text-center">
+                                <div className="text-[38px] leading-none">{d.icon}</div>
+                                <div className={`text-[14px] font-bold mt-2.5 truncate ${t.text}`}>{d.name}</div>
+                                <div className={`text-[12px] ${t.textMuted} mt-1 line-clamp-2 leading-snug`}>{d.description}</div>
+                                {mine?.earned_at && (
+                                  <div className={`text-[11px] ${t.textFaint} mt-2`}>Earned {new Date(mine.earned_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>
+                                )}
+                                {d.prize && <div className="text-[11px] mt-1.5 text-[#F7931E]/80 line-clamp-1">{d.prize}</div>}
+                                <button
+                                  type="button"
+                                  onClick={() => toggleShowcase(d.id)}
+                                  disabled={showcaseFull}
+                                  title={slot != null ? `Showcased in slot ${slot} — click to remove` : showcaseFull ? "Showcase is full (3/3) — remove one first" : "Showcase this badge on your profile and the leaderboard"}
+                                  className={`absolute top-2 right-2 h-9 px-2.5 rounded-lg flex items-center gap-1 text-[14px] font-bold transition-colors ${
+                                    slot != null
+                                      ? "bg-[#F7931E]/20 text-[#F7931E] hover:bg-[#F7931E]/30"
+                                      : showcaseFull
+                                        ? "bg-white/[0.04] text-smoke/25 cursor-not-allowed"
+                                        : "bg-white/[0.06] text-smoke/60 hover:bg-[#F7931E]/15 hover:text-[#F7931E]"
+                                  }`}
+                                >
+                                  {slot != null ? `★ ${slot}` : "☆"}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
 
-            <div className="mt-4">
-              <DriveUI isCoach={false} userLevel={String(userProfile.level || "Level 0")} />
-            </div>
+                    {/* Still to unlock */}
+                    {lockedDefs.length > 0 && (
+                      <div className={`${t.card} rounded-2xl p-5 sm:p-6`}>
+                        <div className="flex items-center gap-2 mb-4">
+                          <h3 className={`text-[14px] font-bold ${t.text}`}>Still to unlock</h3>
+                          <span className={`text-[11px] ${t.textFaint}`}>{lockedDefs.length}</span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                          {lockedDefs.map((d) => (
+                            <div key={d.id} title={d.description} className="rounded-xl p-5 border bg-white/[0.02] border-white/[0.05] opacity-45 text-center">
+                              <div className="text-[36px] leading-none grayscale">{d.icon}</div>
+                              <div className={`text-[14px] font-bold mt-2.5 truncate ${t.text}`}>{d.name}</div>
+                              <div className={`text-[12px] ${t.textMuted} mt-1 line-clamp-2 leading-snug`}>{d.description}</div>
+                              {d.prize && <div className="text-[11px] mt-1.5 text-[#F7931E]/70 line-clamp-1">{d.prize}</div>}
+                            </div>
+                          ))}
+                        </div>
+                        {achievementDefs.some(d => d.prize) && (
+                          <p className={`text-[12px] ${t.textMuted} mt-4`}>Prizes marked &ldquo;Draft&rdquo; are ideas under consideration — not active yet.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            )}
           </div>
         )}
 
-        {/* ════════════════════ PROFILE TAB ════════════════════ */}
-        {activeTab === "profile" && (
-          <ProfilePage />
-        )}
-
       </main>
+
+      {/* ═══ Handle verification modal ═══ */}
+      {verifyPlatform && (
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => { if (!verifyBusy) setVerifyPlatform(null); }}>
+          <div className={`${t.card} rounded-2xl w-full max-w-md p-6`} onClick={e => e.stopPropagation()}>
+            <h3 className={`text-[18px] font-black tracking-tight ${t.text}`}>Verify your {verifyPlatform === "codeforces" ? "Codeforces" : "VJudge"} account</h3>
+            <p className={`text-[12px] ${t.textMuted} mt-1`}>We confirm the account is really yours so your progress and badges count.</p>
+
+            {!verifyChallenge ? (
+              <>
+                <label className={`block text-[11px] font-bold ${t.textFaint} uppercase tracking-wider mt-5 mb-1.5`}>{verifyPlatform === "codeforces" ? "Codeforces handle" : "VJudge username"}</label>
+                <input
+                  value={verifyHandle}
+                  onChange={e => setVerifyHandle(e.target.value)}
+                  placeholder={verifyPlatform === "codeforces" ? "e.g. tourist" : "your VJudge username"}
+                  className={`w-full rounded-xl px-4 py-2.5 text-[14px] border ${t.input} outline-none transition-colors`}
+                />
+                {verifyMsg && <p className="text-[12px] text-coral mt-2">{verifyMsg}</p>}
+                <div className="mt-5 flex gap-2 justify-end">
+                  <button onClick={() => setVerifyPlatform(null)} className={`px-4 py-2 rounded-xl text-[13px] font-bold ${t.textMuted} hover:text-smoke`}>Cancel</button>
+                  <button onClick={startVerify} disabled={verifyBusy || !verifyHandle.trim()} className="px-4 py-2 rounded-xl text-[13px] font-bold bg-[#0071BC] text-white hover:bg-[#1a86d0] disabled:opacity-50 transition-colors">
+                    {verifyBusy ? "Checking..." : "Continue"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <ol className={`mt-5 space-y-3 text-[13px] ${t.text}`}>
+                  {[
+                    <>Open <a href={verifyChallenge.url} target="_blank" rel="noopener noreferrer" className="text-[#29ABE2] font-bold underline">{verifyChallenge.problem}</a> logged in as <b>{verifyHandle}</b>.</>,
+                    <>Submit <b>anything</b> to it — a wrong answer or even a compile error counts. We only check that a submission exists.</>,
+                    <>Come back and click <b>Check now</b>. You have 15 minutes.</>,
+                  ].map((step, i) => (
+                    <li key={i} className="flex gap-3">
+                      <span className="w-6 h-6 rounded-full bg-[#0071BC]/20 text-[#29ABE2] text-[12px] font-black flex items-center justify-center shrink-0">{i + 1}</span>
+                      <span className="leading-relaxed">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+                {verifyMsg && <p className={`text-[12px] mt-3 font-bold ${verifyMsg.startsWith("Verified") ? "text-[#39B54A]" : "text-coral"}`}>{verifyMsg}</p>}
+                <div className="mt-5 flex gap-2 justify-end">
+                  <button onClick={() => { setVerifyChallenge(null); setVerifyMsg(null); }} className={`px-4 py-2 rounded-xl text-[13px] font-bold ${t.textMuted} hover:text-smoke`}>Back</button>
+                  <button onClick={checkVerify} disabled={verifyBusy} className="px-4 py-2 rounded-xl text-[13px] font-bold bg-[#39B54A] text-white hover:bg-[#2fa23f] disabled:opacity-50 transition-colors">
+                    {verifyBusy ? "Checking..." : "Check now"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ═══ Spotlight intro tour (first login; re-open from the avatar menu) ═══ */}
+      <SpotlightTour open={introOpen} steps={tourSteps} onClose={finishIntro} />
     </div>
   );
 }

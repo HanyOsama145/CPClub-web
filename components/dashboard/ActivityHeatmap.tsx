@@ -29,7 +29,7 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
     return ["Last year", ...Array.from(years).sort().reverse()];
   }, [activity]);
 
-  const { weeks, monthLabels } = useMemo(() => {
+  const { weeks, monthLabels, totalInRange } = useMemo(() => {
     let startDate = new Date();
     let endDate = new Date();
 
@@ -48,6 +48,7 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
     const generatedWeeks: any[][] = [];
     const generatedMonths: { name: string; weekIndex: number }[] = [];
     let currentMonth = -1;
+    let total = 0;
 
     let curr = new Date(calendarStart);
     let currentWeek: any[] = [];
@@ -67,7 +68,6 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
       // Track month labels
       if (curr >= startDate && curr <= endDate) {
         if (curr.getMonth() !== currentMonth) {
-          // If the month just changed, add a label for this week column
           generatedMonths.push({
             name: curr.toLocaleString('default', { month: 'short' }),
             weekIndex: weekIndex
@@ -79,16 +79,18 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
       const dateStr = curr.toISOString().split('T')[0];
       const act = activity.find(a => a.date === dateStr);
       const isOutOfRange = curr < startDate || curr > endDate;
+      const count = act ? act.solved_count : 0;
+      if (!isOutOfRange) total += count;
 
       currentWeek.push({
         date: dateStr,
-        count: act ? act.solved_count : 0,
+        count,
         outOfRange: isOutOfRange
       });
 
       curr.setDate(curr.getDate() + 1);
     }
-    
+
     // push the last week if incomplete
     if (currentWeek.length > 0) {
       while (currentWeek.length < 7) {
@@ -97,52 +99,57 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
       generatedWeeks.push(currentWeek);
     }
 
-    return { weeks: generatedWeeks, monthLabels: generatedMonths };
+    return { weeks: generatedWeeks, monthLabels: generatedMonths, totalInRange: total };
   }, [selectedYear, activity]);
 
   const getStreakIntensity = (count: number) => {
-    if (count === 0) return isDark ? "bg-white/5" : "bg-gray-100";
-    if (count <= 2) return "bg-[#39B54A]/30";
+    if (count === 0) return isDark ? "bg-white/[0.06]" : "bg-gray-100";
+    if (count <= 2) return "bg-[#39B54A]/35";
     if (count <= 4) return "bg-[#39B54A]/60";
     if (count <= 6) return "bg-[#39B54A]/80";
     return "bg-[#39B54A]";
   };
 
+  const weekCount = weeks.length || 1;
+  const dayLabels = ["Sun", "", "Tue", "", "Thu", "", "Sat"];
+
   return (
-    <div className={`glass-card rounded-2xl p-5 sm:p-6 w-full overflow-hidden flex flex-col transition-colors duration-300`}>
+    <div className="glass-card rounded-2xl p-5 sm:p-6 w-full h-full flex flex-col transition-colors duration-300">
       {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
         <div className="flex items-center gap-2">
-          <svg className="w-5 h-5 text-[#39B54A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-[#39B54A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
-          <h3 className={`text-[16px] font-bold text-smoke`}>Activity Heatmap</h3>
+          <h3 className="text-[14px] font-bold text-smoke">Activity</h3>
+          <span className="text-[11px] text-smoke/35">{totalInRange} solved</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`text-[12px] text-smoke/50 font-medium hidden sm:block`}>Choose year:</span>
+          <span className="text-[11px] text-smoke/40 font-medium hidden sm:block">Year</span>
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
-            className={`bg-dark-bg/50 border-white/10 text-smoke border rounded-lg px-3 py-1.5 text-[12px] font-bold outline-none focus:border-[#0071BC] transition-colors cursor-pointer`}
+            className="bg-white/[0.04] border border-white/[0.08] text-smoke rounded-lg px-2.5 py-1.5 text-[12px] font-bold outline-none focus:border-[#0071BC] transition-colors cursor-pointer"
           >
             {availableYears.map(y => (
-              <option key={y} value={y} className={isDark ? "bg-dark-bg text-smoke" : "bg-white text-gray-900"}>{y}</option>
+              <option key={y} value={y} className={isDark ? "bg-[#0d1127] text-smoke" : "bg-white text-gray-900"}>{y}</option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* Heatmap Grid Wrapper */}
-      <div className="overflow-x-auto pb-4 custom-scrollbar">
-        <div className="min-w-max">
-          {/* Months Header */}
-          <div className="flex mb-2" style={{ paddingLeft: '30px' }}>
-            <div className="relative w-full h-4">
+      {/* Fluid grid — stretches to fill the card width; scrolls only on very narrow screens */}
+      <div className="flex-1 overflow-x-auto custom-scrollbar">
+        <div className="min-w-[560px]">
+          {/* Month labels (offset by the day-label column) */}
+          <div className="flex gap-2 mb-1.5">
+            <div className="w-[26px] shrink-0" />
+            <div className="flex-1 relative h-4">
               {monthLabels.map((m, idx) => (
-                <span 
-                  key={idx} 
+                <span
+                  key={idx}
                   className="absolute text-[10px] font-bold text-smoke/40"
-                  style={{ left: `${m.weekIndex * 15}px` }} // 12px width + 3px gap = 15px per week column
+                  style={{ left: `${(m.weekIndex / weekCount) * 100}%` }}
                 >
                   {m.name}
                 </span>
@@ -150,42 +157,40 @@ export default function ActivityHeatmap({ activity, theme = "dark" }: Props) {
             </div>
           </div>
 
-          <div className="flex gap-[3px]">
-            {/* Days Y-Axis */}
-            <div className="flex flex-col gap-[3px] w-[26px] mt-[1px]">
-              <div className="h-[12px] text-[9px] font-bold text-smoke/30 flex items-center justify-end pr-1">Sun</div>
-              <div className="h-[12px]"></div>
-              <div className="h-[12px] text-[9px] font-bold text-smoke/30 flex items-center justify-end pr-1">Tue</div>
-              <div className="h-[12px]"></div>
-              <div className="h-[12px] text-[9px] font-bold text-smoke/30 flex items-center justify-end pr-1">Thu</div>
-              <div className="h-[12px]"></div>
-              <div className="h-[12px] text-[9px] font-bold text-smoke/30 flex items-center justify-end pr-1">Sat</div>
+          <div className="flex gap-2 items-stretch">
+            {/* Day labels — 7 rows that stretch to match the grid height */}
+            <div className="w-[26px] shrink-0 grid" style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))", gap: 3 }}>
+              {dayLabels.map((d, i) => (
+                <div key={i} className="text-[9px] font-bold text-smoke/30 flex items-center justify-end pr-1 leading-none">{d}</div>
+              ))}
             </div>
 
-            {/* Grid Columns (Weeks) */}
-            {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-[3px]">
-                {week.map((day, dIdx) => (
-                  <div 
-                    key={dIdx} 
-                    title={day.outOfRange ? undefined : `${day.count} problems on ${day.date}`}
-                    className={`w-[12px] h-[12px] rounded-[2px] transition-colors ${
-                      day.outOfRange ? "bg-transparent" : getStreakIntensity(day.count)
-                    } ${!day.outOfRange && 'hover:ring-1 hover:ring-white/50 cursor-crosshair'}`}
-                  />
-                ))}
-              </div>
-            ))}
+            {/* Week columns */}
+            <div className="flex-1 min-w-0 grid" style={{ gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`, gap: 3 }}>
+              {weeks.map((week, wIdx) => (
+                <div key={wIdx} className="grid" style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))", gap: 3 }}>
+                  {week.map((day, dIdx) => (
+                    <div
+                      key={dIdx}
+                      title={day.outOfRange ? undefined : `${day.count} problem${day.count === 1 ? "" : "s"} on ${day.date}`}
+                      className={`w-full aspect-square rounded-[3px] transition-colors ${
+                        day.outOfRange ? "bg-transparent" : getStreakIntensity(day.count)
+                      } ${!day.outOfRange ? "hover:ring-1 hover:ring-white/50 cursor-crosshair" : ""}`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
-      
+
       {/* Legend */}
-      <div className="flex justify-end items-center gap-2 mt-2">
+      <div className="flex justify-end items-center gap-2 mt-4">
         <span className="text-[10px] text-smoke/40 font-medium">Less</span>
         <div className="flex gap-1">
-          <div className={`w-[10px] h-[10px] rounded-[2px] bg-white/5`} />
-          <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]/30" />
+          <div className="w-[10px] h-[10px] rounded-[2px] bg-white/[0.06]" />
+          <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]/35" />
           <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]/60" />
           <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]/80" />
           <div className="w-[10px] h-[10px] rounded-[2px] bg-[#39B54A]" />

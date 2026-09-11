@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
+import { computeAndAwardForStudent } from "@/lib/achievements";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -269,6 +270,16 @@ export async function GET(request: Request) {
         // Delay
         await new Promise(resolve => setTimeout(resolve, 500));
       }
+    }
+
+    // 5. All-platform stats and badge awards for every synced student.
+    for (const s of students) {
+      try {
+        await computeAndAwardForStudent(supabase, s.id);
+      } catch (err) {
+        console.error(`Achievements error for ${s.id}:`, err);
+      }
+      await new Promise(resolve => setTimeout(resolve, 300));
     }
 
     return NextResponse.json({ success: true, message: "Sync completed successfully" });

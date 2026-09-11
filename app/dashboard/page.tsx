@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import AdminMembers from "@/components/dashboard/AdminMembers";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import dynamic from 'next/dynamic';
@@ -45,6 +46,8 @@ function AdminLayout() {
         return <AdminTrainingSheets />;
       case "sessions":
         return <AdminSessions />;
+      case "members":
+        return <AdminMembers />;
       case "profile":
         return <ProfilePage />;
       case "coach-dashboard":

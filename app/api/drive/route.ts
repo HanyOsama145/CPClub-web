@@ -36,6 +36,17 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    // Materials are for members. Staff always pass; students need at least one
+    // season membership ("you keep what you joined for"). RLS scopes both reads to the caller.
+    const { data: staffRow } = await supabase.from('users').select('role').eq('id', user.id).maybeSingle();
+    const isStaff = staffRow?.role === 'admin' || staffRow?.role === 'coach';
+    if (!isStaff) {
+      const { data: memberships } = await supabase.from('student_memberships').select('season').limit(1);
+      if (!memberships || memberships.length === 0) {
+        return NextResponse.json({ error: "Materials unlock when you join the club" }, { status: 403 });
+      }
+    }
+
     const files = await listDriveFiles(folderId);
     return NextResponse.json({ files });
   } catch (error: any) {
