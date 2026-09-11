@@ -134,13 +134,10 @@ function SignInForm() {
     setError("");
     try {
       const redirectTo = `${window.location.origin}/reset-password`;
-      console.log("🔑 Reset password redirectTo:", redirectTo);
-      console.log("🔑 window.location.origin:", window.location.origin);
-      const { data: resetData, error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo,
         captchaToken,
       });
-      console.log("🔑 Reset response:", { resetData, resetError });
       if (resetError) {
         setError(resetError.message);
         return;

@@ -51,10 +51,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchUserData = async (uid: string) => {
-    console.log("[AuthContext] fetchUserData started for uid:", uid);
     try {
       const intendedRole = typeof window !== 'undefined' ? localStorage.getItem('intendedRole') : null;
-      console.log("[AuthContext] intendedRole:", intendedRole);
 
       // Fetch from students or users directly based on intendedRole
 
@@ -65,7 +63,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           .eq("id", uid)
           .single();
 
-        console.log("[AuthContext] student fetch result:", { studentData, studentError });
         if (studentError || !studentData) {
           // Signed in as student but has no profile -> send to onboarding
           setRole("onboarding");
@@ -82,16 +79,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return studentData.role;
       } else {
         // Coach/Admin path
-        console.log("[AuthContext] fetching coach/admin path");
         const { data, error: fetchError } = await supabase
           .from("users")
           .select("*")
           .eq("id", uid)
           .single();
 
-        console.log("[AuthContext] coach/admin fetch result:", { data, fetchError });
         if (fetchError || !data) {
-          console.log("[AuthContext] setting role to null due to error or no data");
           setRole(null);
           setUserName(null);
           setIsAlsoCoach(false);
@@ -105,8 +99,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setIsAlsoCoach(data.is_also_coach || false);
         return data.role;
       }
-    } catch (err) {
-      console.error("[AuthContext] Error fetching user data (catch block):", err);
+    } catch {
       setRole(null);
       setUserName(null);
       return null;
@@ -117,7 +110,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const fetchUserDataWithTimeout = async (uid: string) => {
     return new Promise<string | null>((resolve) => {
       const timer = setTimeout(() => {
-        console.error("[AuthContext] fetchUserData timed out after 8 seconds");
         resolve(null);
       }, 8000);
 
@@ -174,7 +166,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setError(null);
       window.location.href = "/";
     } catch (err) {
-      console.error("Logout error:", err);
       setError("Failed to logout");
       throw err;
     }
@@ -216,14 +207,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    console.log("[AuthContext] Main useEffect mounted");
     let mounted = true;
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      console.log("[AuthContext] onAuthStateChange event:", event, "session:", session?.user?.id);
-      
       // Auto-redirect to reset password page on recovery event
       if (event === "PASSWORD_RECOVERY") {
         if (typeof window !== "undefined" && !window.location.pathname.includes("/reset-password")) {
@@ -253,7 +241,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     return () => {
-      console.log("[AuthContext] Main useEffect unmounting");
       mounted = false;
       subscription.unsubscribe();
     };
@@ -269,11 +256,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     let timeoutId: NodeJS.Timeout;
 
     const performLogout = async () => {
-      console.log("Logging out due to inactivity...");
       try {
         await supabase.auth.signOut();
         window.location.href = "/signin?reason=timeout";
-      } catch (err) {
+      } catch {
         window.location.href = "/signin?reason=timeout";
       }
     };

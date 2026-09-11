@@ -13,7 +13,6 @@ const ALL_TOKENS = (() => {
     .split(",")
     .map((t) => t.trim())
     .filter((t) => t.length > 10 && t !== "your_github_token_here");
-  console.log(`🔑 Secure AI tokens loaded: ${tokens.length} key(s) found`);
   return tokens;
 })();
 
@@ -26,9 +25,7 @@ function getActiveToken(): string | null {
 
 function rotateKey(): boolean {
   if (ALL_TOKENS.length <= 1) return false;
-  const prev = currentKeyIndex;
   currentKeyIndex = (currentKeyIndex + 1) % ALL_TOKENS.length;
-  console.log(`🔄 API key rotated: key ${prev + 1} → key ${currentKeyIndex + 1} of ${ALL_TOKENS.length}`);
   return true;
 }
 

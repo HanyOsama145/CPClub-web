@@ -19,8 +19,12 @@ html, body {
 }
 
 ::selection {
-  background: #161B39;
-  color: #F2F0EF;
+  background: #0071BC;
+  color: #ffffff;
+}
+::-moz-selection {
+  background: #0071BC;
+  color: #ffffff;
 }
 
 /* Hide scrollbar styling tweak */

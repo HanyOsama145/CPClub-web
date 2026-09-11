@@ -33,8 +33,8 @@ const FEATURES = [
     icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />,
   },
   {
-    title: "Real contests",
-    body: "Train for ICPC, ECPC, and Codeforces rated rounds with contests that mirror the real thing.",
+    title: "Real practice",
+    body: "Regular practice contests that mirror the real thing — building toward ECPC and beyond.",
     tint: "coral" as const,
     icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />,
   },

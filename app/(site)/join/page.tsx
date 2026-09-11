@@ -1,4 +1,5 @@
 import JoinForm from "@/components/JoinForm";
+import NotifyWhenOpen from "@/components/NotifyWhenOpen";
 import { createClient } from "@supabase/supabase-js";
 
 export const revalidate = 60; // Cache for 60 seconds
@@ -25,8 +26,8 @@ export default async function JoinPage() {
               <span className="text-smoke/40">Start competing.</span>
             </h1>
             <p className="col-span-12 md:col-span-3 text-sm text-smoke/70 leading-relaxed md:border-l border-[rgba(242,240,239,0.14)] md:pl-5">
-              Open to all AAST students. Pick your level, fill in your details,
-              and we&apos;ll take it from there.
+              Open to AAST Alexandria students. Pick your level, fill in your
+              details, and we&apos;ll take it from there.
             </p>
           </div>
         </div>
@@ -55,7 +56,7 @@ export default async function JoinPage() {
                   />
                   <FaqItem
                     q="Is this only for CS students?"
-                    a="Any AAST student can join. We have members from CS, IS, Engineering, and more."
+                    a="Any AAST Alexandria student can join. We have members from CS, Engineering, and more."
                   />
                 </div>
 
@@ -100,18 +101,12 @@ export default async function JoinPage() {
                   <h3 className="text-[clamp(22px,3vw,30px)] font-black tracking-tight">
                     Registration is currently closed for the season.
                   </h3>
-                  <p className="mt-4 text-[14px] text-onyx/55 leading-relaxed max-w-[44ch] mx-auto">
-                    Registration for the current season has ended. Follow us on
-                    social media to be notified when the next season opens.
+                  <p className="mt-4 text-[14px] text-onyx/55 leading-relaxed max-w-[46ch] mx-auto">
+                    Registration for the current season has ended. Leave your
+                    email and we&apos;ll let you know the moment the next season
+                    opens.
                   </p>
-                  <a
-                    href="https://www.facebook.com/AASTCPClub"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 mt-8 px-5 py-2.5 bg-indigo text-smoke text-[14px] font-medium rounded-[4px] hover:bg-onyx transition-colors"
-                  >
-                    Follow CPClub <span className="font-mono">→</span>
-                  </a>
+                  <NotifyWhenOpen />
                 </div>
               )}
             </div>

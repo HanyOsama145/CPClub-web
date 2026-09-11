@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { getSiteConfig, updateSiteConfig, SiteConfig } from "@/lib/db";
 import { useAuth } from "@/lib/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 export default function AdminSettings() {
   const { userProfile } = useAuth();
@@ -10,17 +11,57 @@ export default function AdminSettings() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [waitlistPending, setWaitlistPending] = useState<number | null>(null);
+  const [notifying, setNotifying] = useState(false);
+
+  // How many people are waiting to be told registration opened.
+  const refreshWaitlist = useCallback(async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) return;
+      const res = await fetch("/api/notify-waitlist", { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) {
+        const data = await res.json();
+        setWaitlistPending(typeof data.pending === "number" ? data.pending : 0);
+      }
+    } catch { /* ignore */ }
+  }, []);
 
   useEffect(() => {
     async function fetchConfig() {
       if (userProfile?.is_super_admin) {
         const data = await getSiteConfig();
         if (data) setConfig(data);
+        await refreshWaitlist();
       }
       setLoading(false);
     }
     fetchConfig();
-  }, [userProfile]);
+  }, [userProfile, refreshWaitlist]);
+
+  const handleNotifyWaitlist = async () => {
+    setNotifying(true);
+    setMessage(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      const res = await fetch("/api/notify-waitlist", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage({ type: "error", text: data?.error || "Failed to send the announcement." });
+      } else {
+        setMessage({ type: "success", text: `Announcement sent to ${data.sent} ${data.sent === 1 ? "person" : "people"}.` });
+        setWaitlistPending(0);
+      }
+    } catch {
+      setMessage({ type: "error", text: "Failed to send the announcement." });
+    }
+    setNotifying(false);
+  };
 
   if (!userProfile?.is_super_admin) return null;
 
@@ -114,6 +155,32 @@ export default function AdminSettings() {
               />
             </button>
           </div>
+
+          {/* Notify the waitlist when registration is open */}
+          {waitlistPending !== null && waitlistPending > 0 && (
+            <div className="p-5 border border-primary/30 rounded-xl bg-primary/[0.06]">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="font-semibold text-sm text-dark-text flex items-center gap-2">
+                    📣 Waitlist
+                    <span className="text-[11px] font-mono bg-primary/15 text-primary px-2 py-0.5 rounded">{waitlistPending} waiting</span>
+                  </div>
+                  <div className="text-xs text-dark-muted mt-1 max-w-sm">
+                    {config.registration_open
+                      ? "Email everyone who asked to be notified that registration is now open. Each person is emailed once."
+                      : "People signed up to hear when registration opens. Open registration first, then send the announcement."}
+                  </div>
+                </div>
+                <button
+                  onClick={handleNotifyWaitlist}
+                  disabled={notifying || !config.registration_open}
+                  className="shrink-0 bg-primary hover:bg-primary/90 text-dark-bg font-semibold text-sm px-4 py-2.5 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {notifying ? "Sending…" : `Email ${waitlistPending}`}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="p-5 border border-dark-border/40 rounded-xl bg-dark-elevated/30">
             <div className="font-semibold text-sm text-dark-text mb-1">Current Season</div>

@@ -105,7 +105,6 @@ export default function ChatWidget() {
   useEffect(() => {
     const available = isAIAvailable();
     setUsingGemini(available);
-    console.log(`🤖 Nex AI mode: ${available ? "GitHub Models API" : "Local AI fallback"}`);
   }, []);
 
   // Load tasks and coaches data
@@ -275,10 +274,7 @@ export default function ChatWidget() {
         window.dispatchEvent(new CustomEvent("tasks-updated"));
       }
     } catch (error: any) {
-      console.error("AI response error:", error);
-
       if (usingGemini) {
-        console.log("🔄 API failed, falling back to local AI for this message...");
         setUsingGemini(false);
         try {
           const localResponse = await generateResponse(messageText, context);
@@ -345,7 +341,6 @@ export default function ChatWidget() {
     setMessages([]);
     const apiAvailable = isAIAvailable();
     setUsingGemini(apiAvailable);
-    console.log(`🔄 Chat reset. AI mode: ${apiAvailable ? "GitHub Models API" : "Local AI fallback"}`);
   };
 
   if (!user) return null;

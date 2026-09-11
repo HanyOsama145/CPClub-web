@@ -731,8 +731,6 @@ export async function sendMessage(
         const functionName = toolCall.function.name;
         const functionArgs = JSON.parse(toolCall.function.arguments);
 
-        console.log(`🤖 Nex calling function: ${functionName}`, functionArgs);
-
         const result = await executeFunction(functionName, functionArgs, context);
 
         if (result.action) {

@@ -37,6 +37,12 @@ const nextConfig = {
   reactStrictMode: true,
   // F-05: don't advertise the framework via the X-Powered-By header.
   poweredByHeader: false,
+  // Strip all console.* from the production bundle at build time so no debug
+  // output (or logged data) ever reaches a visitor's browser console. We keep
+  // console.error only so genuine crash reporting in error boundaries survives.
+  compiler: {
+    removeConsole: isDev ? false : { exclude: ['error'] },
+  },
   async headers() {
     return [
       {

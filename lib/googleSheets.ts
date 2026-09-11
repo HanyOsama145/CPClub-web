@@ -239,13 +239,8 @@ export const exportToGoogleSheets = async (
       return downloadAsCSV(data);
     }
 
-    console.log("=== Export to Google Sheets Debug ===");
-    console.log("Tasks count:", tasks.length);
-    console.log("Coaches count:", coaches.length);
-    console.log("Data rows count:", data.length);
-
     // Send data to Google Apps Script Web App
-    const response = await fetch(APPS_SCRIPT_URL, {
+    await fetch(APPS_SCRIPT_URL, {
       method: "POST",
       mode: "no-cors", // Apps Script handles CORS
       headers: {
@@ -258,8 +253,6 @@ export const exportToGoogleSheets = async (
         mode: "incremental", // Preserve manual edits in the sheet
       }),
     });
-
-    console.log("Response received:", response.status);
 
     return {
       success: true,

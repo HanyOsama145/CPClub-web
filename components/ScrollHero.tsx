@@ -148,25 +148,34 @@ function IntroSection() {
             </motion.div>
 
             <h1 className="text-[clamp(36px,5vw,64px)] font-black leading-[0.95] tracking-tightest">
-              {heroWords.map((word, i) => (
-                <span key={i} className="inline-block overflow-hidden mr-[0.28em]">
-                  <motion.span
-                    className="inline-block"
-                    initial={{ y: "110%", opacity: 0 }}
-                    animate={isInView ? { y: "0%", opacity: 1 } : {}}
-                    transition={{
-                      duration: 0.65,
-                      delay: 0.25 + i * 0.1,
-                      ease: [0.25, 0.1, 0.25, 1],
-                    }}
+              {heroWords.map((word, i) => {
+                const isLast = i === heroWords.length - 1;
+                return (
+                  <span
+                    key={i}
+                    // pb/-mb give the clip box room for descenders (p, g) so
+                    // they aren't cropped; the last word drops its right margin
+                    // so the coral dot hugs it like a real period.
+                    className={`inline-block overflow-hidden pb-[0.18em] -mb-[0.18em] ${isLast ? "" : "mr-[0.28em]"}`}
                   >
-                    {word}
-                  </motion.span>
-                  {i === 1 && <br />}
-                </span>
-              ))}
+                    <motion.span
+                      className="inline-block"
+                      initial={{ y: "110%", opacity: 0 }}
+                      animate={isInView ? { y: "0%", opacity: 1 } : {}}
+                      transition={{
+                        duration: 0.65,
+                        delay: 0.25 + i * 0.1,
+                        ease: [0.25, 0.1, 0.25, 1],
+                      }}
+                    >
+                      {word}
+                    </motion.span>
+                    {i === 1 && <br />}
+                  </span>
+                );
+              })}
               <motion.span
-                className="text-coral inline-block"
+                className="text-coral inline-block align-baseline"
                 initial={{ opacity: 0, scale: 0 }}
                 animate={isInView ? { opacity: 1, scale: 1 } : {}}
                 transition={{ duration: 0.4, delay: 0.85, ease: "backOut" }}
