@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/lib/supabase";
 import type { Notification, Task } from "@/lib/db";
@@ -14,6 +14,8 @@ import SettingsModal from "./SettingsModal";
 import DriveUI from "./DriveUI";
 import ProfilePage from "./ProfilePage";
 import SpotlightTour, { TourStep } from "./SpotlightTour";
+import BadgeMedal from "./BadgeMedal";
+import BadgeCelebration from "./BadgeCelebration";
 // ─── Types ───────────────────────────────────────────────
 interface SheetItem {
   id: string;
@@ -95,6 +97,8 @@ export default function StudentDashboard() {
   type StudentStats = { total_solved: number; cf_solved: number; vj_solved: number; current_streak: number; longest_streak: number };
   const [achievementDefs, setAchievementDefs] = useState<AchievementDef[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<EarnedBadge[]>([]);
+  const [celebrateQueue, setCelebrateQueue] = useState<AchievementDef[]>([]);
+  const seenBadgeIdsRef = useRef<Set<string> | null>(null);
   const [stats, setStats] = useState<StudentStats | null>(null);
 
   // ─── Membership (per season; admins activate; "you keep what you joined for") ───
@@ -142,9 +146,27 @@ export default function StudentDashboard() {
       supabase.from("student_achievements").select("student_id, achievement_id, earned_at, visible, showcase_order"),
       supabase.from("student_stats").select("total_solved, cf_solved, vj_solved, current_streak, longest_streak").eq("student_id", studentId).maybeSingle(),
     ]);
-    setAchievementDefs((defs as AchievementDef[]) || []);
-    setEarnedBadges((earned as EarnedBadge[]) || []);
+    const defsList = (defs as AchievementDef[]) || [];
+    const earnedList = (earned as EarnedBadge[]) || [];
+    setAchievementDefs(defsList);
+    setEarnedBadges(earnedList);
     setStats((st as StudentStats | null) || null);
+
+    // Celebrate badges earned since the last check (never on the very first load).
+    const myIds = new Set(earnedList.filter(b => b.student_id === studentId).map(b => b.achievement_id));
+    if (seenBadgeIdsRef.current === null) {
+      seenBadgeIdsRef.current = myIds; // baseline
+    } else {
+      const fresh = [...myIds].filter(id => !seenBadgeIdsRef.current!.has(id));
+      seenBadgeIdsRef.current = myIds;
+      if (fresh.length) {
+        const newDefs = fresh
+          .map(id => defsList.find(d => d.id === id))
+          .filter((d): d is AchievementDef => !!d)
+          .sort((a, b) => a.sort_order - b.sort_order);
+        if (newDefs.length) setCelebrateQueue(q => [...q, ...newDefs]);
+      }
+    }
   };
 
   // Showcase: a student features up to 3 earned badges; only those are shown to others.
@@ -1378,13 +1400,8 @@ export default function StudentDashboard() {
                         {/* Game-style showcase medallions */}
                         <div className="flex items-center justify-center gap-1.5 mt-2.5 min-h-[32px]">
                           {badgesFor(entry.id).map(b => (
-                            <span
-                              key={b.id}
-                              title={b.name}
-                              className="w-8 h-8 rounded-full flex items-center justify-center text-[16px] leading-none bg-onyx/[0.06] ring-1 ring-onyx/[0.12]"
-                              style={{ boxShadow: `0 0 0 2px ${accent}40, 0 4px 10px -4px ${accent}66` }}
-                            >
-                              {b.icon}
+                            <span key={b.id} title={`${b.name} — ${b.description}`} className="inline-flex drop-shadow-sm">
+                              <BadgeMedal category={b.category} tier={b.tier} id={b.id} size={32} />
                             </span>
                           ))}
                         </div>
@@ -1431,8 +1448,8 @@ export default function StudentDashboard() {
                                   <span className={`text-[13px] font-bold ${isMe ? "text-[#29ABE2]" : t.text}`}>
                                     {student.name}{isMe ? " (You)" : ""}
                                   </span>
-                                  <span className="flex items-center gap-0.5">
-                                    {badgesFor(student.id).slice(0, 4).map(b => <span key={b.id} title={b.name} className="text-[11px] leading-none">{b.icon}</span>)}
+                                  <span className="flex items-center gap-1">
+                                    {badgesFor(student.id).slice(0, 4).map(b => <span key={b.id} title={b.name} className="inline-flex"><BadgeMedal category={b.category} tier={b.tier} id={b.id} size={20} /></span>)}
                                   </span>
                                 </div>
                               </td>
@@ -1512,7 +1529,7 @@ export default function StudentDashboard() {
                             const showcaseFull = slot == null && myShowcased().length >= MAX_SHOWCASE;
                             return (
                               <div key={d.id} title={d.description} className="relative rounded-xl p-5 border bg-onyx/[0.05] border-[#29ABE2]/40 text-center">
-                                <div className="text-[38px] leading-none">{d.icon}</div>
+                                <div className="flex justify-center"><BadgeMedal category={d.category} tier={d.tier} id={d.id} size={80} /></div>
                                 <div className={`text-[14px] font-bold mt-2.5 truncate ${t.text}`}>{d.name}</div>
                                 <div className={`text-[12px] ${t.textMuted} mt-1 line-clamp-2 leading-snug`}>{d.description}</div>
                                 {mine?.earned_at && (
@@ -1551,16 +1568,13 @@ export default function StudentDashboard() {
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                           {lockedDefs.map((d) => (
                             <div key={d.id} title={d.description} className="rounded-xl p-5 border bg-onyx/[0.02] border-onyx/[0.05] opacity-45 text-center">
-                              <div className="text-[36px] leading-none grayscale">{d.icon}</div>
+                              <div className="flex justify-center"><BadgeMedal category={d.category} tier={d.tier} id={d.id} size={74} locked /></div>
                               <div className={`text-[14px] font-bold mt-2.5 truncate ${t.text}`}>{d.name}</div>
                               <div className={`text-[12px] ${t.textMuted} mt-1 line-clamp-2 leading-snug`}>{d.description}</div>
                               {d.prize && <div className="text-[11px] mt-1.5 text-[#F7931E]/70 line-clamp-1">{d.prize}</div>}
                             </div>
                           ))}
                         </div>
-                        {achievementDefs.some(d => d.prize) && (
-                          <p className={`text-[12px] ${t.textMuted} mt-4`}>Prizes marked &ldquo;Draft&rdquo; are ideas under consideration — not active yet.</p>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1627,6 +1641,13 @@ export default function StudentDashboard() {
 
       {/* ═══ Spotlight intro tour (first login; re-open from the avatar menu) ═══ */}
       <SpotlightTour open={introOpen} steps={tourSteps} onClose={finishIntro} />
+
+      {/* Celebration when a new badge is earned */}
+      <BadgeCelebration
+        badge={celebrateQueue[0] || null}
+        remaining={celebrateQueue.length - 1}
+        onDismiss={() => setCelebrateQueue(q => q.slice(1))}
+      />
     </div>
   );
 }

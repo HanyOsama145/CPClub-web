@@ -160,6 +160,10 @@ export async function computeAndAwardForStudent(
 
   // ── Evaluate badge conditions ──
   const rating = Number(student.points) || 0;
+  // Champion (#1 in the level) is only finalized once the season has ended —
+  // rankings move all season, so the title is decided on the last day.
+  const { data: cfg } = await supabase.from("site_config").select("season_end").eq("id", 1).maybeSingle();
+  const seasonEnded = !!cfg?.season_end && Date.now() > new Date(cfg.season_end + "T23:59:59").getTime();
   const { data: defs, error: defsError } = await supabase.from("achievements").select("id, category, threshold");
   if (defsError) console.error("achievements read failed:", defsError.message);
   const earnedIds: string[] = [];
@@ -173,7 +177,10 @@ export async function computeAndAwardForStudent(
                           ? total_sheets > 0 && sheets_completed >= total_sheets
                           : sheets_completed >= t; break;
       case "climber":   ok = rating >= t; break;
-      case "contender": ok = rank > 0 && rank <= t && peers > t; break; // must actually outrank someone
+      case "contender":
+        ok = rank > 0 && rank <= t && peers > t; // must actually outrank someone
+        if (a.id === "contender_3" && !seasonEnded) ok = false; // Champion is decided at season end
+        break;
       case "sprinter":  ok = weekly_solved >= t; break;
       case "journey":
         if (a.id === "journey_joined") ok = true;
