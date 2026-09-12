@@ -176,6 +176,8 @@ export default function AdminTrainingSheets() {
             level,
             codeforces_contest_id: platform === "codeforces" && contestId ? contestId : null,
             vjudge_contest_id: platform === "vjudge" && contestId ? contestId : null,
+            // Private-group contests need asManager during sync — detect by URL.
+            cf_group: platform === "codeforces" && /\/group\//.test(link || ""),
             deadline: deadline ? new Date(deadline).toISOString() : null
           });
 
@@ -206,7 +208,8 @@ export default function AdminTrainingSheets() {
           }
 
           try {
-            const res = await fetch(`/api/contest-info?platform=${platform}&id=${id}`);
+            const isGroup = platform === "codeforces" && /\/group\//.test(link || "");
+            const res = await fetch(`/api/contest-info?platform=${platform}&id=${id}${isGroup ? "&group=1" : ""}`);
             const data = await res.json();
             
             if (!res.ok) {
@@ -231,6 +234,7 @@ export default function AdminTrainingSheets() {
             level,
             codeforces_contest_id: platform === "codeforces" ? id : null,
             vjudge_contest_id: platform === "vjudge" ? id : null,
+            cf_group: platform === "codeforces" && /\/group\//.test(link || ""),
             deadline: deadline ? new Date(deadline).toISOString() : null
           });
         }

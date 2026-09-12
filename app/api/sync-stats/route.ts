@@ -164,7 +164,7 @@ export async function GET(request: Request) {
     // 4. Fetch Training Sheets Progress
     const { data: sheets } = await supabase
       .from("training_sheets")
-      .select("id, codeforces_contest_id, vjudge_contest_id")
+      .select("id, codeforces_contest_id, vjudge_contest_id, cf_group")
       .or("codeforces_contest_id.not.is.null,vjudge_contest_id.not.is.null");
 
     if (sheets && sheets.length > 0) {
@@ -172,43 +172,47 @@ export async function GET(request: Request) {
         if (sheet.codeforces_contest_id) {
 
         try {
-          const standingsUrl = generateCFAuthUrl("contest.standings", { contestId: sheet.codeforces_contest_id, showUnofficial: "true" });
+          // Private group contests require asManager=true (and the API-key
+          // account must be a manager of that group).
+          const standingsParams: Record<string, string> = { contestId: sheet.codeforces_contest_id, showUnofficial: "true" };
+          if (sheet.cf_group) standingsParams.asManager = "true";
+          const standingsUrl = generateCFAuthUrl("contest.standings", standingsParams);
           const standingsRes = await fetch(standingsUrl);
           const standingsData = await standingsRes.json();
 
           if (standingsData.status === "OK") {
+            // A handle can appear more than once (official + virtual/practice).
+            // Keep each handle's BEST solved count.
+            const bestByHandle: Record<string, number> = {};
             for (const row of standingsData.result.rows) {
-              const handle = row.party.members[0].handle;
-              const student = students.find(s => s.codeforces_handle?.toLowerCase() === handle.toLowerCase());
-              
-              if (student) {
-                // Calculate solved count (points in CF standings row represent solved problems if it's ICPC format)
-                let solvedCount = 0;
-                for (const problemResult of row.problemResults) {
-                  if (problemResult.points > 0) solvedCount++;
-                }
+              const solved = row.problemResults.filter((pr: { points: number }) => pr.points > 0).length;
+              for (const m of row.party.members) {
+                const h = m.handle.toLowerCase();
+                if (solved > (bestByHandle[h] ?? -1)) bestByHandle[h] = solved;
+              }
+            }
 
-                const { data: existingProgress } = await supabase
+            for (const student of students) {
+              const h = student.codeforces_handle?.toLowerCase();
+              if (!h || !(h in bestByHandle)) continue;
+              const solvedCount = bestByHandle[h];
+
+              const { data: existingProgress } = await supabase
+                .from("student_sheet_progress")
+                .select("id")
+                .eq("student_id", student.id)
+                .eq("sheet_id", sheet.id)
+                .single();
+
+              if (existingProgress) {
+                await supabase
                   .from("student_sheet_progress")
-                  .select("id")
-                  .eq("student_id", student.id)
-                  .eq("sheet_id", sheet.id)
-                  .single();
-
-                if (existingProgress) {
-                  await supabase
-                    .from("student_sheet_progress")
-                    .update({ solved_count: solvedCount, updated_at: new Date().toISOString() })
-                    .eq("id", existingProgress.id);
-                } else {
-                  await supabase
-                    .from("student_sheet_progress")
-                    .insert({
-                      student_id: student.id,
-                      sheet_id: sheet.id,
-                      solved_count: solvedCount
-                    });
-                }
+                  .update({ solved_count: solvedCount, updated_at: new Date().toISOString() })
+                  .eq("id", existingProgress.id);
+              } else {
+                await supabase
+                  .from("student_sheet_progress")
+                  .insert({ student_id: student.id, sheet_id: sheet.id, solved_count: solvedCount });
               }
             }
           }

@@ -452,12 +452,16 @@ export default function StudentDashboard() {
     }
   };
 
-  // Derived stats
-  const totalSolved = sheetProgress.reduce((a, p) => a + (p.solved_count || 0), 0);
+  // Derived stats — only the sheets currently shown, each capped at its total,
+  // so the header never disagrees with the per-sheet rings.
   const totalProblems = sheets.reduce((a, s) => a + (s.total_problems || 0), 0);
-  const sheetsCompleted = sheetProgress.filter(p => {
-    const sheet = sheets.find(s => s.id === p.sheet_id);
-    return sheet && p.solved_count >= sheet.total_problems;
+  const totalSolved = sheets.reduce((a, s) => {
+    const p = sheetProgress.find(pp => pp.sheet_id === s.id);
+    return a + Math.min(p?.solved_count || 0, s.total_problems || 0);
+  }, 0);
+  const sheetsCompleted = sheets.filter(s => {
+    const p = sheetProgress.find(pp => pp.sheet_id === s.id);
+    return !!p && s.total_problems > 0 && p.solved_count >= s.total_problems;
   }).length;
   // Calculate True Consecutive Streak
   let currentStreak = 0;

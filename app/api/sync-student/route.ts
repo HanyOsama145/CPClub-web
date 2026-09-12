@@ -231,7 +231,7 @@ export async function POST(request: Request) {
       console.error("Activity Sync Error:", err);
     }
 
-    // 4. Fetch Training Sheets Progress (Only VJudge, since CF is blocked for private groups)
+    // 4. Fetch VJudge training-sheet progress for this student.
     const { data: sheets } = await supabase
       .from("training_sheets")
       .select("id, codeforces_contest_id, vjudge_contest_id")
@@ -290,6 +290,49 @@ export async function POST(request: Request) {
         } catch (err) {
           console.error(`Error fetching VJudge standings for contest ${sheet.vjudge_contest_id}:`, err);
         }
+      }
+    }
+
+    // 4b. Codeforces training-sheet progress (including PRIVATE GROUP contests,
+    // which need asManager=true). Read this student's best solved count in each
+    // CF sheet's standings and store it. Runs before badges so counts are fresh.
+    const cfHandle = student.codeforces_handle.toLowerCase();
+    const { data: cfSheets } = await supabase
+      .from("training_sheets")
+      .select("id, codeforces_contest_id, cf_group")
+      .not("codeforces_contest_id", "is", null);
+
+    for (const sheet of cfSheets || []) {
+      try {
+        const params: Record<string, string> = { contestId: sheet.codeforces_contest_id, showUnofficial: "true", from: "1", count: "1000" };
+        if (sheet.cf_group) params.asManager = "true";
+        const res = await fetch(generateCFAuthUrl("contest.standings", params));
+        const data = await res.json();
+        if (data.status === "OK") {
+          let best = -1;
+          for (const row of data.result.rows) {
+            const mine = row.party.members.some((m: { handle: string }) => m.handle.toLowerCase() === cfHandle);
+            if (mine) {
+              const solved = row.problemResults.filter((pr: { points: number }) => pr.points > 0).length;
+              if (solved > best) best = solved;
+            }
+          }
+          if (best >= 0) {
+            const { data: existing } = await supabase
+              .from("student_sheet_progress")
+              .select("id").eq("student_id", student.id).eq("sheet_id", sheet.id).single();
+            if (existing) {
+              await supabase.from("student_sheet_progress")
+                .update({ solved_count: best, updated_at: new Date().toISOString() }).eq("id", existing.id);
+            } else {
+              await supabase.from("student_sheet_progress")
+                .insert({ student_id: student.id, sheet_id: sheet.id, solved_count: best });
+            }
+          }
+        }
+        await new Promise(r => setTimeout(r, 300)); // CF rate limit
+      } catch (err) {
+        console.error(`Error fetching CF standings for contest ${sheet.codeforces_contest_id}:`, err);
       }
     }
 

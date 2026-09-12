@@ -55,6 +55,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const platform = searchParams.get("platform");
     const contestId = searchParams.get("id");
+    const isGroup = searchParams.get("group") === "1"; // private CF group contest
 
     if (!platform || !contestId) {
       return NextResponse.json({ error: "Missing platform or contest ID" }, { status: 400 });
@@ -65,7 +66,9 @@ export async function GET(request: Request) {
     }
 
     if (platform === "codeforces") {
-      const standingsUrl = generateCFAuthUrl("contest.standings", { contestId, from: "1", count: "1" });
+      const stParams: Record<string, string> = { contestId, from: "1", count: "1" };
+      if (isGroup) stParams.asManager = "true"; // manager access for private groups
+      const standingsUrl = generateCFAuthUrl("contest.standings", stParams);
       const res = await fetch(standingsUrl);
       const data = await res.json();
 
