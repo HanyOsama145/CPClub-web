@@ -1,8 +1,23 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { createClient } from "@supabase/supabase-js";
 
 const CF_API_KEY = process.env.CODEFORCES_API_KEY?.trim();
 const CF_API_SECRET = process.env.CODEFORCES_API_SECRET?.trim();
+
+const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+
+// Only staff may look up contest metadata — it uses the manager API key and can
+// otherwise leak private group contest titles / problem counts to anyone.
+async function requireStaff(request: Request): Promise<boolean> {
+  const token = (request.headers.get("Authorization") || "").replace("Bearer ", "").trim();
+  if (!token) return false;
+  const { data: { user }, error } = await anon.auth.getUser(token);
+  if (error || !user) return false;
+  const { data: row } = await admin.from("users").select("role").eq("id", user.id).maybeSingle();
+  return row?.role === "admin" || row?.role === "coach";
+}
 
 function generateCFAuthUrl(methodName: string, params: Record<string, string>): string {
   if (!CF_API_KEY || !CF_API_SECRET) {
@@ -50,6 +65,10 @@ export async function GET(request: Request) {
     const ip = request.headers?.get("x-real-ip") || request.headers?.get("x-forwarded-for")?.split(',')[0].trim() || "127.0.0.1";
     if (isRateLimited(ip)) {
       return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
+    }
+
+    if (!(await requireStaff(request))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);

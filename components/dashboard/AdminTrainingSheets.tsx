@@ -148,7 +148,11 @@ export default function AdminTrainingSheets() {
 
         if (platform !== "none" && contestId) {
           try {
-            const res = await fetch(`/api/contest-info?platform=${platform}&id=${contestId}`);
+            const { data: { session } } = await supabase.auth.getSession();
+            const singleGroup = platform === "codeforces" && /\/group\//.test(link || "");
+            const res = await fetch(`/api/contest-info?platform=${platform}&id=${contestId}${singleGroup ? "&group=1" : ""}`, {
+              headers: { Authorization: `Bearer ${session?.access_token || ""}` },
+            });
             const data = await res.json();
             if (res.ok) {
               if (!finalName) finalName = data.title;
@@ -209,7 +213,10 @@ export default function AdminTrainingSheets() {
 
           try {
             const isGroup = platform === "codeforces" && /\/group\//.test(link || "");
-            const res = await fetch(`/api/contest-info?platform=${platform}&id=${id}${isGroup ? "&group=1" : ""}`);
+            const { data: { session } } = await supabase.auth.getSession();
+            const res = await fetch(`/api/contest-info?platform=${platform}&id=${id}${isGroup ? "&group=1" : ""}`, {
+              headers: { Authorization: `Bearer ${session?.access_token || ""}` },
+            });
             const data = await res.json();
             
             if (!res.ok) {
