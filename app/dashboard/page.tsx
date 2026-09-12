@@ -52,7 +52,7 @@ function AdminLayout() {
       case "analytics":
         return <AdminAnalytics />;
       case "profile":
-        return <ProfilePage />;
+        return <ProfilePage dark />;
       case "coach-dashboard":
         return <CoachDashboard onBackToAdmin={() => setActivePage("dashboard")} />;
       default:

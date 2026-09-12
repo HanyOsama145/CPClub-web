@@ -79,7 +79,16 @@
       "mcp__e3de507a-37df-4026-a419-945671b29b7e__get_file_metadata",
       "mcp__e3de507a-37df-4026-a419-945671b29b7e__search_files",
       "Bash(cp \"C:/Users/hanyo/Downloads/RIC_CPClub.png\" public/ric-cpclub.png)",
-      "Bash(node -e \"const b=require\\('fs'\\).readFileSync\\('public/ric-cpclub.png'\\);console.log\\('size',b.length,'dims',b.readUInt32BE\\(16\\)+'x'+b.readUInt32BE\\(20\\),'colorType',b[25]===6?'RGBA':b[25]===2?'RGB':b[25]\\)\")"
+      "Bash(node -e \"const b=require\\('fs'\\).readFileSync\\('public/ric-cpclub.png'\\);console.log\\('size',b.length,'dims',b.readUInt32BE\\(16\\)+'x'+b.readUInt32BE\\(20\\),'colorType',b[25]===6?'RGBA':b[25]===2?'RGB':b[25]\\)\")",
+      "Bash(grep -nE \"mesh-gradient|min-h-screen|min-h-\\\\[100|h-screen|<main|return \\\\\\(\\\\s*$\" components/dashboard/CoachDashboard.tsx)",
+      "Bash(grep -nA6 \"\\\\.stat-card-blue\" app/globals.css)",
+      "Bash(grep -nA4 \"@keyframes stagger-fade-in|@keyframes fadeIn\" app/globals.css)",
+      "Bash(perl -pi -e 's/text-primary-light\\\\/80/text-primary/g; s/text-warning\\\\/80\\(?=\\\\\">\\(In Progress|Pending\\)\\)/text-warning/g;' components/dashboard/AdminDashboard.tsx)",
+      "Bash(perl -pi -e 's/font-medium text-primary-light\\\\/80/font-medium text-primary/g; s/\\(text-xs sm:text-sm font-medium \\)text-warning\\\\/80/$1text-warning/g; s/\\(text-xs sm:text-sm font-medium \\)text-success\\\\/80/$1text-success/g; s/\\(text-xs sm:text-sm font-medium \\)text-error\\\\/80/$1text-error/g;' components/dashboard/AdminDashboard.tsx)",
+      "Bash(git -c core.safecrlf=false diff HEAD -- app/dashboard/page.tsx components/dashboard/AdminDashboard.tsx components/dashboard/AdminSidebar.tsx components/dashboard/ChatWidget.tsx components/dashboard/CoachDashboard.tsx components/dashboard/Toast.tsx tailwind.config.ts)",
+      "Bash(git -c core.safecrlf=false diff HEAD -- app/globals.css)",
+      "Bash(git checkout *)",
+      "mcp__visualize__read_me"
     ]
   }
 }

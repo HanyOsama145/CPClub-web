@@ -1972,7 +1972,7 @@ export default function CoachDashboard({ onBackToAdmin }: CoachDashboardProps) {
               </div>
 
               {activeNav === "profile" && (
-                <ProfilePage />
+                <ProfilePage dark />
               )}
             </div>
           </div>
