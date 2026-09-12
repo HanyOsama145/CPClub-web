@@ -77,7 +77,9 @@
       "mcp__claude-in-chrome__read_network_requests",
       "WebFetch(domain:docs.google.com)",
       "mcp__e3de507a-37df-4026-a419-945671b29b7e__get_file_metadata",
-      "mcp__e3de507a-37df-4026-a419-945671b29b7e__search_files"
+      "mcp__e3de507a-37df-4026-a419-945671b29b7e__search_files",
+      "Bash(cp \"C:/Users/hanyo/Downloads/RIC_CPClub.png\" public/ric-cpclub.png)",
+      "Bash(node -e \"const b=require\\('fs'\\).readFileSync\\('public/ric-cpclub.png'\\);console.log\\('size',b.length,'dims',b.readUInt32BE\\(16\\)+'x'+b.readUInt32BE\\(20\\),'colorType',b[25]===6?'RGBA':b[25]===2?'RGB':b[25]\\)\")"
     ]
   }
 }

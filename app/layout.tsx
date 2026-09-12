@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import PageTracker from "@/components/PageTracker";
 import PresenceTracker from "@/components/PresenceTracker";
+import CountdownGate from "@/components/CountdownGate";
 
 const rubik = localFont({
   src: [
@@ -76,9 +77,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${rubik.variable} ${dmMono.variable}`}>
       <body className="font-sans bg-smoke text-onyx min-h-dvh flex flex-col">
-        {children}
-        <PageTracker />
-        <PresenceTracker />
+        <CountdownGate>
+          {children}
+          <PageTracker />
+          <PresenceTracker />
+        </CountdownGate>
       </body>
     </html>
   );
