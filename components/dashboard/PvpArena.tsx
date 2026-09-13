@@ -18,6 +18,12 @@ interface Standing {
   student: { id: string; name: string; codeforces_handle: string | null; photo_url: string | null } | null;
 }
 interface Candidate { id: string; name: string; level: string | null; photo_url: string | null; cf_verified_at: string | null; }
+interface FeedPlayer { id: string; name: string; photo_url: string | null; solved: number; place: number | null; }
+interface FeedMatch {
+  id: string; status: string; rating_min: number; rating_max: number; num_problems: number; duration_min: number;
+  starts_at: string | null; ends_at: string | null; created_at: string;
+  winner: { id: string; name: string } | null; players: FeedPlayer[];
+}
 
 const fmt = (ms: number) => {
   if (ms < 0) ms = 0;
@@ -51,6 +57,10 @@ export default function PvpArena() {
   // Difference between the server clock and this device's clock, so the countdown
   // is correct even if the user's machine clock is wrong. Updated from every sync.
   const clockOffset = useRef(0);
+
+  const [feed, setFeed] = useState<{ live: FeedMatch[]; recent: FeedMatch[] }>({ live: [], recent: [] });
+  const [finish, setFinish] = useState<{ won: boolean; place: number; solved: number; players: number } | null>(null);
+  const prevPhase = useRef<string>("none");
 
   const cfVerified = !!(userProfile as any)?.cf_verified_at;
   const stats = {
@@ -145,6 +155,12 @@ export default function PvpArena() {
     return () => clearInterval(t);
   }, [match?.id, match?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Club-wide duels feed (live + recent). Refresh every 15s.
+  const loadFeed = useCallback(async () => {
+    try { const j = await api("list"); setFeed({ live: j.live || [], recent: j.recent || [] }); } catch { /* ignore */ }
+  }, [api]);
+  useEffect(() => { loadFeed(); const t = setInterval(loadFeed, 15000); return () => clearInterval(t); }, [loadFeed]);
+
   const startMs = parseTs(match?.starts_at);
   const endMs = parseTs(match?.ends_at);
   const phase = !match ? "none"
@@ -158,6 +174,24 @@ export default function PvpArena() {
   [standings]);
 
   const isHost = match?.host_id === me;
+
+  // Fire a celebration when the match finishes (once), based on my result.
+  useEffect(() => {
+    if (phase === "finished" && prevPhase.current !== "finished" && prevPhase.current !== "none") {
+      const joined = sorted.filter((s) => s.status === "joined");
+      const mine = joined.find((s) => s.student_id === me);
+      if (mine) {
+        setFinish({
+          won: mine.place === 1 && mine.solved_count > 0,
+          place: mine.place || joined.findIndex((s) => s.student_id === me) + 1,
+          solved: mine.solved_count,
+          players: joined.length,
+        });
+        loadFeed();
+      }
+    }
+    prevPhase.current = phase;
+  }, [phase, sorted, me, loadFeed]);
 
   // ── Actions ──
   const doRespond = async (matchId: string, accept: boolean) => {
@@ -179,6 +213,7 @@ export default function PvpArena() {
   // ── UI ──
   return (
     <div className="max-w-5xl mx-auto space-y-6">
+      {finish && <FinishOverlay result={finish} onClose={() => setFinish(null)} />}
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -232,6 +267,9 @@ export default function PvpArena() {
             )}
         </>
       )}
+
+      {/* Duels feed — visible whenever you're not mid-match */}
+      {phase === "none" && <DuelsFeed feed={feed} now={now} />}
 
       {match && phase !== "none" && (
         <div className="rounded-2xl bg-white border border-onyx/10 overflow-hidden">
@@ -331,10 +369,18 @@ export default function PvpArena() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sorted.filter((s) => s.status === "joined").map((s, idx) => (
-                        <tr key={s.student_id} className={`border-t border-onyx/[0.06] ${s.student_id === me ? "bg-[#0071BC]/[0.04]" : ""}`}>
-                          <td className="py-2.5 pl-2 font-black text-onyx">{s.place || idx + 1}</td>
-                          <td className="py-2.5 font-bold text-onyx">{s.student?.name || "Player"}{s.student_id === me && <span className="text-[10px] text-[#0071BC] ml-1">you</span>}</td>
+                      {sorted.filter((s) => s.status === "joined").map((s, idx) => {
+                        const rank = s.place || idx + 1;
+                        const medal = phase === "finished" && rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : null;
+                        return (
+                        <tr key={s.student_id} className={`border-t border-onyx/[0.06] ${s.student_id === me ? "bg-[#0071BC]/[0.05]" : ""} ${phase === "finished" && rank === 1 ? "bg-[#39B54A]/[0.06]" : ""}`}>
+                          <td className="py-2.5 pl-2 font-black text-onyx">{medal || rank}</td>
+                          <td className="py-2.5 font-bold text-onyx flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0 overflow-hidden">
+                              {s.student?.photo_url ? <img src={s.student.photo_url} alt="" className="w-full h-full object-cover" /> : (s.student?.name || "P").charAt(0).toUpperCase()}
+                            </span>
+                            {s.student?.name || "Player"}{s.student_id === me && <span className="text-[10px] text-[#0071BC]">you</span>}
+                          </td>
                           {match.problems.map((p, i) => {
                             const k = `${p.contestId}${p.index}`; const pr = s.progress?.[k];
                             return <td key={i} className="py-2.5 text-center">{pr ? <span className="text-[#39B54A] font-black">✓</span> : <span className="text-onyx/20">·</span>}</td>;
@@ -342,7 +388,8 @@ export default function PvpArena() {
                           <td className="py-2.5 text-center font-black text-onyx">{s.solved_count}</td>
                           <td className="py-2.5 text-center pr-2 text-onyx/60">{s.penalty}</td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -370,27 +417,147 @@ function CreatePanel({ api, onCreated, onCancel }: { api: (p: string, b?: Record
     catch (e: any) { showError(e.message); } finally { setBusy(false); }
   };
 
-  const Num = ({ label, k, min, max, step = 1 }: { label: string; k: keyof typeof f; min: number; max: number; step?: number }) => (
+  const presets: [string, number, number][] = [
+    ["Beginner", 800, 1000], ["Easy", 1000, 1200], ["Medium", 1200, 1500], ["Hard", 1500, 1900], ["Expert", 1900, 2400],
+  ];
+  const activePreset = presets.find((p) => p[1] === f.rating_min && p[2] === f.rating_max)?.[0];
+
+  const Seg = ({ label, k, opts, suffix }: { label: string; k: keyof typeof f; opts: number[]; suffix?: string }) => (
     <div>
-      <label className="block text-[11px] font-bold uppercase tracking-wider text-onyx/50 mb-1.5">{label}</label>
-      <input type="number" min={min} max={max} step={step} value={f[k]} onChange={(e) => set(k, Number(e.target.value))}
-        className="w-full px-3 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#0071BC] focus:bg-white outline-none" />
+      <label className="block text-[11px] font-bold uppercase tracking-wider text-onyx/50 mb-2">{label}</label>
+      <div className="flex gap-1.5 flex-wrap">
+        {opts.map((o) => (
+          <button key={o} onClick={() => set(k, o)}
+            className={`px-3.5 py-2 rounded-lg text-[13px] font-bold transition-all ${f[k] === o ? "bg-[#0071BC] text-white shadow-md shadow-[#0071BC]/25" : "bg-onyx/[0.04] text-onyx/70 hover:bg-onyx/[0.08]"}`}>
+            {o}{suffix || ""}
+          </button>
+        ))}
+      </div>
     </div>
   );
 
   return (
-    <div className="p-6 rounded-2xl bg-white border border-onyx/10 space-y-5">
-      <h3 className="text-[16px] font-black text-onyx">Create a duel</h3>
-      <div className="grid grid-cols-2 gap-4">
-        <Num label="Min rating" k="rating_min" min={800} max={3500} step={100} />
-        <Num label="Max rating" k="rating_max" min={800} max={3500} step={100} />
-        <Num label="Problems" k="num_problems" min={1} max={10} />
-        <Num label="Max players" k="max_players" min={2} max={20} />
-        <Num label="Duration (min)" k="duration_min" min={5} max={180} step={5} />
+    <div className="p-6 rounded-2xl bg-white border border-onyx/10 space-y-6">
+      <h3 className="text-[17px] font-black text-onyx flex items-center gap-2">⚔️ Create a duel</h3>
+
+      {/* Rating range */}
+      <div>
+        <label className="block text-[11px] font-bold uppercase tracking-wider text-onyx/50 mb-2">Difficulty (problem rating)</label>
+        <div className="flex gap-1.5 flex-wrap mb-3">
+          {presets.map(([name, lo, hi]) => (
+            <button key={name} onClick={() => setF((p) => ({ ...p, rating_min: lo, rating_max: hi }))}
+              className={`px-3.5 py-2 rounded-lg text-[13px] font-bold transition-all ${activePreset === name ? "bg-[#161B39] text-white shadow-md" : "bg-onyx/[0.04] text-onyx/70 hover:bg-onyx/[0.08]"}`}>
+              {name} <span className="opacity-60 font-semibold">{lo}–{hi}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <input type="number" min={800} max={3500} step={100} value={f.rating_min} onChange={(e) => set("rating_min", Number(e.target.value))}
+            className="w-24 px-3 py-2 bg-onyx/[0.03] border border-onyx/15 rounded-lg text-sm text-onyx focus:border-[#0071BC] focus:bg-white outline-none" />
+          <span className="text-onyx/40 text-sm">to</span>
+          <input type="number" min={800} max={3500} step={100} value={f.rating_max} onChange={(e) => set("rating_max", Number(e.target.value))}
+            className="w-24 px-3 py-2 bg-onyx/[0.03] border border-onyx/15 rounded-lg text-sm text-onyx focus:border-[#0071BC] focus:bg-white outline-none" />
+          <span className="text-[11px] text-onyx/40">custom range</span>
+        </div>
       </div>
-      <div className="flex gap-2 justify-end">
+
+      <Seg label="Problems" k="num_problems" opts={[3, 4, 5, 6, 8]} />
+      <Seg label="Max players" k="max_players" opts={[2, 3, 4, 6, 8]} />
+      <Seg label="Duration" k="duration_min" opts={[30, 45, 60, 90]} suffix="m" />
+
+      <div className="flex gap-2 justify-end pt-1">
         <button onClick={onCancel} className="px-5 py-2.5 bg-onyx/5 text-onyx/60 text-[13px] font-bold rounded-xl hover:bg-onyx/10">Cancel</button>
         <button disabled={busy} onClick={create} className="px-6 py-2.5 bg-[#0071BC] text-white text-[13px] font-bold rounded-xl hover:bg-[#2E3192] disabled:opacity-50">{busy ? "Creating…" : "Create lobby"}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Finish celebration overlay ──
+function FinishOverlay({ result, onClose }: { result: { won: boolean; place: number; solved: number; players: number }; onClose: () => void }) {
+  const colors = ["#0071BC", "#29ABE2", "#39B54A", "#F7931E", "#F85858", "#161B39"];
+  const pieces = Array.from({ length: result.won ? 90 : 0 });
+  const ord = ["1st", "2nd", "3rd"][result.place - 1] || `${result.place}th`;
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
+      <style>{`@keyframes pvpfall{0%{transform:translateY(-30px) rotate(0);opacity:1}100%{transform:translateY(90vh) rotate(720deg);opacity:.9}}
+      @keyframes pvppop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}`}</style>
+      {pieces.map((_, i) => (
+        <span key={i} style={{
+          position: "fixed", top: -20, left: `${Math.random() * 100}%`,
+          width: 8 + Math.random() * 6, height: 10 + Math.random() * 8, background: colors[i % colors.length],
+          borderRadius: 2, animation: `pvpfall ${2.2 + Math.random() * 1.8}s linear ${Math.random() * 0.6}s forwards`,
+        }} />
+      ))}
+      <div onClick={(e) => e.stopPropagation()} className="relative bg-white rounded-2xl border border-onyx/10 shadow-2xl shadow-black/25 max-w-sm w-full p-8 text-center" style={{ animation: "pvppop .5s cubic-bezier(.18,1.2,.4,1) both" }}>
+        <div className="text-[64px] leading-none mb-2">{result.won ? "🏆" : result.place <= 3 ? ["🥇", "🥈", "🥉"][result.place - 1] : "🎯"}</div>
+        <h2 className="text-[26px] font-black tracking-tight text-onyx">{result.won ? "Victory!" : `${ord} place`}</h2>
+        <p className="text-[13px] text-onyx/60 mt-1">
+          {result.won
+            ? `You won the duel with ${result.solved} solved. +25 PvP points!`
+            : `You solved ${result.solved} — finished ${ord} of ${result.players}.`}
+        </p>
+        <button onClick={onClose} className="mt-6 px-8 py-2.5 bg-[#0071BC] text-white text-[13px] font-bold rounded-xl hover:bg-[#2E3192]">
+          {result.won ? "Nice!" : "Rematch soon"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Club-wide duels feed (live now + recent results) ──
+function DuelsFeed({ feed, now }: { feed: { live: FeedMatch[]; recent: FeedMatch[] }; now: number }) {
+  const Avatar = ({ p }: { p: FeedPlayer }) => (
+    <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden ring-2 ring-white -ml-1.5 first:ml-0">
+      {p.photo_url ? <img src={p.photo_url} alt="" className="w-full h-full object-cover" /> : (p.name || "P").charAt(0).toUpperCase()}
+    </span>
+  );
+  if (feed.live.length === 0 && feed.recent.length === 0) return null;
+  return (
+    <div className="grid md:grid-cols-2 gap-5">
+      {/* Live now */}
+      <div className="rounded-2xl bg-white border border-onyx/10 overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-onyx/10 flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[#F85858] animate-pulse" />
+          <h3 className="text-[13px] font-black text-onyx">Live now</h3>
+          <span className="text-[11px] text-onyx/40 ml-auto">{feed.live.length} dueling</span>
+        </div>
+        <div className="divide-y divide-onyx/[0.06] max-h-72 overflow-y-auto">
+          {feed.live.length === 0 && <div className="p-5 text-[12px] text-onyx/40 text-center">No live duels right now.</div>}
+          {feed.live.map((m) => {
+            const endMs = parseTs(m.ends_at); const left = Math.max(0, endMs - now);
+            return (
+              <div key={m.id} className="px-5 py-3 flex items-center gap-3">
+                <div className="flex">{m.players.slice(0, 4).map((p) => <Avatar key={p.id} p={p} />)}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] font-bold text-onyx truncate">{m.players.map((p) => p.name).join(" vs ")}</div>
+                  <div className="text-[11px] text-onyx/50">{m.rating_min}–{m.rating_max} · {m.num_problems} problems</div>
+                </div>
+                <div className="text-[11px] font-black text-[#0071BC] tabular-nums flex-shrink-0">{fmt(left)}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Recent results */}
+      <div className="rounded-2xl bg-white border border-onyx/10 overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-onyx/10 flex items-center gap-2">
+          <span>🏁</span><h3 className="text-[13px] font-black text-onyx">Recent duels</h3>
+        </div>
+        <div className="divide-y divide-onyx/[0.06] max-h-72 overflow-y-auto">
+          {feed.recent.length === 0 && <div className="p-5 text-[12px] text-onyx/40 text-center">No finished duels yet.</div>}
+          {feed.recent.map((m) => (
+            <div key={m.id} className="px-5 py-3 flex items-center gap-3">
+              <div className="flex">{m.players.slice(0, 4).map((p) => <Avatar key={p.id} p={p} />)}</div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[12.5px] font-bold text-onyx truncate">{m.players.map((p) => p.name).join(" vs ")}</div>
+                <div className="text-[11px] text-onyx/50">{m.rating_min}–{m.rating_max} · {m.num_problems} problems</div>
+              </div>
+              {m.winner && <div className="text-[11px] font-bold text-[#39B54A] flex-shrink-0">🏆 {m.winner.name}</div>}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
