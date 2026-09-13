@@ -17,8 +17,15 @@ const CHALLENGES = {
 } as const;
 type Platform = keyof typeof CHALLENGES;
 
-const HEADERS = { accept: "application/json", "user-agent": "Mozilla/5.0" };
+const HEADERS = {
+  accept: "application/json, text/plain, */*",
+  "accept-language": "en-US,en;q=0.9",
+  "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36",
+  referer: "https://vjudge.net/",
+};
 const HANDLE_RE = /^[A-Za-z0-9_.-]{2,30}$/;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Light per-IP rate limit (in-memory, per instance).
 const hits = new Map<string, { n: number; reset: number }>();
@@ -36,10 +43,38 @@ async function cfCanonicalHandle(handle: string): Promise<string | null> {
   return j?.status === "OK" && j.result?.[0]?.handle ? String(j.result[0].handle) : null;
 }
 
+// Best-effort existence check. VJudge frequently rate-limits / blocks requests
+// coming from datacenter IPs (like Vercel's), which used to make this return a
+// false "no account" for handles that clearly exist. So: try two endpoints with
+// a couple of retries, and treat an INCONCLUSIVE result (network/blocked/parse
+// error) as "assume it exists" — the submit-a-problem challenge below is the
+// real proof of ownership, so a wrong handle simply fails there instead.
+// Returns: true = exists or unknown (proceed), false = VJudge said not found.
 async function vjHandleExists(handle: string): Promise<boolean> {
-  const r = await fetch(`https://vjudge.net/user/solveDetail/${encodeURIComponent(handle)}`, { headers: HEADERS });
-  if (!r.ok) return false;
-  try { const j = await r.json(); return !!j && typeof j === "object" && "acRecords" in j; } catch { return false; }
+  const h = encodeURIComponent(handle);
+  const endpoints = [
+    `https://vjudge.net/user/solveDetail/${h}`,
+    `https://vjudge.net/status/data?draw=1&start=0&length=1&un=${h}`,
+  ];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (const url of endpoints) {
+      try {
+        const r = await fetch(url, { headers: HEADERS });
+        if (!r.ok) continue; // blocked/rate-limited — try the next source
+        const j = await r.json();
+        if (j && typeof j === "object" &&
+            ("acRecords" in j || "failRecords" in j || Array.isArray((j as { data?: unknown }).data))) {
+          return true; // reached VJudge and got a real user payload
+        }
+      } catch {
+        // HTML challenge page / parse error — inconclusive, try the next source
+      }
+    }
+    if (attempt === 0) await sleep(500);
+  }
+  // Could not get a definitive answer from VJudge — don't block the student on
+  // our server's inability to reach it. The ownership challenge is the real gate.
+  return true;
 }
 
 async function cfSubmittedSince(handle: string, sinceMs: number): Promise<boolean> {

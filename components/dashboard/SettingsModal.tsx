@@ -8,30 +8,36 @@ import { updateProfilePhoto, removeProfilePhoto } from "@/lib/db";
 
 interface Props {
   onClose: () => void;
+  /** Opens the ownership-verification challenge for a platform (student dashboard). */
+  onVerify?: (platform: "codeforces" | "vjudge") => void;
 }
 
-export default function SettingsModal({ onClose }: Props) {
+export default function SettingsModal({ onClose, onVerify }: Props) {
   const { userProfile, refreshUserData } = useAuth();
   const { showSuccess, showError } = useDialog();
   const [activeTab, setActiveTab] = useState("profile");
-  
+
   const [name, setName] = useState("");
-  const [cfHandle, setCfHandle] = useState("");
   const [atcoderHandle, setAtcoderHandle] = useState("");
-  const [vjudgeHandle, setVjudgeHandle] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Security State
   const [password, setPassword] = useState("");
-  
+
   const [loading, setLoading] = useState(false);
+
+  // Coding handles are read-only here — they can only be set/changed by passing
+  // the ownership challenge (Verify button), so nobody can silently claim a handle.
+  const cfHandleVal = String(userProfile?.codeforces_handle || "");
+  const vjHandleVal = String((userProfile as any)?.vjudge_handle || "");
+  const cfVerified = !!(userProfile as any)?.cf_verified_at;
+  const vjVerified = !!(userProfile as any)?.vj_verified_at;
+  const isStudent = (userProfile as any)?.role === "student";
 
   useEffect(() => {
     if (userProfile) {
       setName(String(userProfile.name || ""));
-      setCfHandle(String(userProfile.codeforces_handle || ""));
       setAtcoderHandle(String(userProfile.atcoder_handle || ""));
-      setVjudgeHandle(String((userProfile as any).vjudge_handle || ""));
     }
   }, [userProfile]);
 
@@ -83,41 +89,20 @@ export default function SettingsModal({ onClose }: Props) {
     }
   };
 
-  const handleSaveHandles = async () => {
-    // Validate Codeforces Handle
-    if (cfHandle.trim()) {
-      setLoading(true);
-      try {
-        const res = await fetch(`https://codeforces.com/api/user.info?handles=${cfHandle.trim()}`);
-        const data = await res.json();
-        if (data.status !== "OK") {
-          showError("Invalid Codeforces handle. Please check and try again.");
-          setLoading(false);
-          return;
-        }
-      } catch (err) {
-        showError("Could not verify Codeforces handle right now.");
-        setLoading(false);
-        return;
-      }
-    }
-
+  // AtCoder has no ownership challenge (it isn't used for rating/points), so it
+  // stays directly editable. Codeforces & VJudge go through the Verify challenge.
+  const handleSaveAtcoder = async () => {
     setLoading(true);
     try {
       const { error } = await supabase
         .from(userProfile?.role === "student" ? "students" : "users")
-        .update({ 
-          codeforces_handle: cfHandle.trim(),
-          atcoder_handle: atcoderHandle.trim(),
-          vjudge_handle: vjudgeHandle.trim()
-        })
+        .update({ atcoder_handle: atcoderHandle.trim() })
         .eq('id', userProfile?.id);
-      
       if (error) throw error;
-      showSuccess("Handles updated successfully!");
+      showSuccess("AtCoder handle saved!");
       refreshUserData();
     } catch (err: any) {
-      showError(err.message || "Failed to update handles");
+      showError(err.message || "Failed to save AtCoder handle");
     } finally {
       setLoading(false);
     }
@@ -245,41 +230,66 @@ export default function SettingsModal({ onClose }: Props) {
                     <h3 className="text-xl font-bold text-onyx mb-1">Linked Accounts</h3>
                     <p className="text-sm text-onyx/60 mb-6">Connect your coding profiles for the leaderboard.</p>
                   </div>
-                  
-                  <div className="space-y-5">
-                    <div>
-                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-1.5">Codeforces Handle</label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                          <img src="https://codeforces.org/s/0/favicon-32x32.png" alt="CF" className="w-4 h-4 grayscale opacity-50" />
+
+                  <div className="space-y-4">
+                    {/* Codeforces — verify-gated */}
+                    <div className="flex items-center gap-3 p-3.5 rounded-xl bg-onyx/[0.03] border border-onyx/10">
+                      <img src="https://codeforces.org/s/0/favicon-32x32.png" alt="CF" className="w-6 h-6 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-onyx truncate">{cfHandleVal || "Not linked"}</p>
+                          {cfHandleVal && (cfVerified
+                            ? <span className="text-[10px] font-bold text-[#39B54A] bg-[#39B54A]/10 px-1.5 py-0.5 rounded-md">Verified</span>
+                            : <span className="text-[10px] font-bold text-[#F7931E] bg-[#F7931E]/10 px-1.5 py-0.5 rounded-md">Unverified</span>)}
                         </div>
-                        <input type="text" value={cfHandle} onChange={e => setCfHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#0071BC] focus:bg-white transition-all outline-none" placeholder="tourist" />
+                        <p className="text-[11px] text-onyx/50">Codeforces</p>
                       </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-1.5">VJudge Handle</label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                          <img src="https://vjudge.net/favicon.ico" alt="VJ" className="w-4 h-4 grayscale opacity-50" />
-                        </div>
-                        <input type="text" value={vjudgeHandle} onChange={e => setVjudgeHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#39B54A] focus:bg-white transition-all outline-none" placeholder="vjudge_user" />
-                      </div>
+                      {isStudent && onVerify && (
+                        <button onClick={() => { onClose(); onVerify("codeforces"); }} className="px-3.5 py-2 bg-[#0071BC] text-white text-[12px] font-bold rounded-lg hover:bg-[#2E3192] transition-colors flex-shrink-0">
+                          {cfHandleVal ? (cfVerified ? "Change" : "Verify") : "Link"}
+                        </button>
+                      )}
                     </div>
 
+                    {/* VJudge — verify-gated */}
+                    <div className="flex items-center gap-3 p-3.5 rounded-xl bg-onyx/[0.03] border border-onyx/10">
+                      <img src="https://vjudge.net/favicon.ico" alt="VJ" className="w-6 h-6 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-onyx truncate">{vjHandleVal || "Not linked"}</p>
+                          {vjHandleVal && (vjVerified
+                            ? <span className="text-[10px] font-bold text-[#39B54A] bg-[#39B54A]/10 px-1.5 py-0.5 rounded-md">Verified</span>
+                            : <span className="text-[10px] font-bold text-[#F7931E] bg-[#F7931E]/10 px-1.5 py-0.5 rounded-md">Unverified</span>)}
+                        </div>
+                        <p className="text-[11px] text-onyx/50">VJudge</p>
+                      </div>
+                      {isStudent && onVerify && (
+                        <button onClick={() => { onClose(); onVerify("vjudge"); }} className="px-3.5 py-2 bg-[#39B54A] text-white text-[12px] font-bold rounded-lg hover:bg-[#2e9c3c] transition-colors flex-shrink-0">
+                          {vjHandleVal ? (vjVerified ? "Change" : "Verify") : "Link"}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* AtCoder — no ownership challenge, plain editable */}
                     <div>
                       <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider mb-1.5">AtCoder Handle</label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                          <img src="https://img.atcoder.jp/assets/favicon.png" alt="AC" className="w-4 h-4 grayscale opacity-50" />
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <img src="https://img.atcoder.jp/assets/favicon.png" alt="AC" className="w-4 h-4 grayscale opacity-50" />
+                          </div>
+                          <input type="text" value={atcoderHandle} onChange={e => setAtcoderHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#0071BC] focus:bg-white transition-all outline-none" placeholder="tourist" />
                         </div>
-                        <input type="text" value={atcoderHandle} onChange={e => setAtcoderHandle(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-onyx/[0.03] border border-onyx/15 rounded-xl text-sm text-onyx focus:border-[#0071BC] focus:bg-white transition-all outline-none" placeholder="tourist" />
+                        <button onClick={handleSaveAtcoder} disabled={loading} className="px-4 py-2.5 bg-onyx/5 hover:bg-onyx/10 text-onyx text-[12px] font-bold rounded-xl transition-colors disabled:opacity-50 flex-shrink-0">
+                          {loading ? "..." : "Save"}
+                        </button>
                       </div>
                     </div>
                   </div>
 
-                  <button onClick={handleSaveHandles} disabled={loading} className="mt-8 px-6 py-2.5 bg-[#0071BC] text-white text-[13px] font-bold rounded-xl hover:bg-[#2E3192] transition-colors disabled:opacity-50">
-                    {loading ? "Saving..." : "Save Handles"}
-                  </button>
+                  <p className="text-[11px] text-onyx/50 leading-relaxed">
+                    Codeforces &amp; VJudge require a quick ownership check (solve one problem) so nobody can claim someone else&rsquo;s handle. Changing a verified handle asks you to verify again.
+                  </p>
                 </div>
               )}
 

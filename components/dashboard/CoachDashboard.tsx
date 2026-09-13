@@ -1508,7 +1508,7 @@ export default function CoachDashboard({ onBackToAdmin }: CoachDashboardProps) {
 
                 {activeNav === "materials" && (
                   <div className="animate-fade-in h-[calc(100vh-160px)]">
-                    <DriveUI isCoach={true} />
+                    <DriveUI isCoach={true} dark />
                   </div>
                 )}
 

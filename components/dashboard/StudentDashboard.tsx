@@ -796,7 +796,7 @@ export default function StudentDashboard() {
   return (
     <div className={`flex flex-col h-screen overflow-hidden ${t.bg} ${t.text} transition-colors duration-300`}>
       {/* ─── Settings Modal ─── */}
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} onVerify={(p) => openVerify(p)} />}
 
       {/* ─── Top Navigation ─── */}
       <header className={`${t.header} sticky top-0 z-50 relative ${t.headerGlow} transition-colors duration-300`}>

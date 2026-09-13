@@ -35,8 +35,12 @@ export default function SpotlightTour({ open, steps, onClose }: Props) {
   const measure = useCallback(() => {
     if (!step?.target) { setRect(null); return; }
     const el = document.querySelector(step.target) as HTMLElement | null;
-    if (!el) { setRect(null); return; } // target missing → treat as centered
+    // Target missing OR hidden on this breakpoint (display:none → no client
+    // rects, or a zero-size box) → fall back to a centered slide instead of
+    // pointing the spotlight at the top-left corner (the mobile "misdirection").
+    if (!el || el.getClientRects().length === 0) { setRect(null); return; }
     const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) { setRect(null); return; }
     setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
   }, [step]);
 
@@ -46,11 +50,15 @@ export default function SpotlightTour({ open, steps, onClose }: Props) {
     if (!open || !step) return;
     step.onBeforeStep?.();
     const el = step.target ? (document.querySelector(step.target) as HTMLElement | null) : null;
-    if (el) el.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
+    // inline:"center" also scrolls horizontally-scrollable rows (the mobile nav
+    // tabs) so the target actually comes on-screen instead of staying off to the side.
+    if (el) el.scrollIntoView({ block: "center", inline: "center", behavior: "auto" });
     measure();
-    // Re-measure next frame in case onBeforeStep changed layout.
+    // Re-measure next frame + shortly after, in case onBeforeStep switched a tab
+    // or the mobile scroll hadn't settled when we first measured.
     const raf = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(raf);
+    const t = setTimeout(measure, 140);
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
   }, [open, i, step, measure]);
 
   // Keep the spotlight aligned on scroll/resize.
@@ -81,15 +89,22 @@ export default function SpotlightTour({ open, steps, onClose }: Props) {
   const cardStyle = useMemo<React.CSSProperties>(() => {
     const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const cardW = Math.min(CARD_W, vw - 24); // never wider than the phone screen
     if (!rect) {
-      return { top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: Math.min(CARD_W + 40, vw - 32) };
+      return { top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: cardW };
     }
+    // Estimate the card height so we can keep it fully on-screen on small phones.
+    const estH = 220;
     const spaceBelow = vh - (rect.top + rect.height);
-    const placeBelow = spaceBelow > 220 || spaceBelow > rect.top;
-    const top = placeBelow ? rect.top + rect.height + 14 : Math.max(16, rect.top - 14 - 190);
-    let left = rect.left + rect.width / 2 - CARD_W / 2;
-    left = Math.max(16, Math.min(left, vw - CARD_W - 16));
-    return { top, left, width: CARD_W };
+    const spaceAbove = rect.top;
+    let top: number;
+    if (spaceBelow > estH + 24) top = rect.top + rect.height + 14;      // below the target
+    else if (spaceAbove > estH + 24) top = rect.top - estH - 14;         // above the target
+    else top = vh - estH - 16;                                           // pin near the bottom
+    top = Math.max(16, Math.min(top, vh - estH - 16));                   // clamp inside viewport
+    let left = rect.left + rect.width / 2 - cardW / 2;
+    left = Math.max(12, Math.min(left, vw - cardW - 12));
+    return { top, left, width: cardW };
   }, [rect]);
 
   if (!open || !step) return null;
