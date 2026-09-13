@@ -10,7 +10,7 @@ interface Problem { contestId: number; index: string; rating: number; name: stri
 interface MatchRow {
   id: string; host_id: string; status: string;
   rating_min: number; rating_max: number; num_problems: number; max_players: number; duration_min: number;
-  problems: Problem[]; starts_at: string | null; ends_at: string | null; winner_id: string | null;
+  starts_at: string | null; ends_at: string | null; winner_id: string | null;
 }
 interface Standing {
   student_id: string; status: string; solved_count: number; penalty: number; place: number | null;
@@ -48,6 +48,7 @@ export default function PvpArena() {
   const me = user?.id || "";
 
   const [match, setMatch] = useState<MatchRow | null>(null);
+  const [problems, setProblems] = useState<Problem[]>([]); // delivered by sync only once live
   const [standings, setStandings] = useState<Standing[]>([]);
   const [invites, setInvites] = useState<{ matchId: string; host: string }[]>([]);
   const [now, setNow] = useState(Date.now());
@@ -88,7 +89,10 @@ export default function PvpArena() {
       .select("match_id, status").eq("student_id", me).in("status", ["invited", "joined"]);
     const ids = (myParts || []).map((p) => p.match_id);
     if (ids.length === 0) { setMatch(null); setInvites([]); return; }
-    const { data: matches } = await supabase.from("pvp_matches").select("*")
+    // NOTE: never select "problems" — that column is revoked for players so they
+    // can't peek during the countdown; problems arrive via the sync route once live.
+    const { data: matches } = await supabase.from("pvp_matches")
+      .select("id, host_id, status, rating_min, rating_max, num_problems, max_players, duration_min, starts_at, ends_at, winner_id, created_at")
       .in("id", ids).in("status", ["lobby", "running"]).order("created_at", { ascending: false });
     const rows = (matches || []) as MatchRow[];
 
@@ -111,6 +115,7 @@ export default function PvpArena() {
     try {
       const j = await api("sync", { matchId });
       if (typeof j.server_now === "number") { clockOffset.current = j.server_now - Date.now(); setNow(Date.now() + clockOffset.current); }
+      setProblems(Array.isArray(j.problems) ? (j.problems as Problem[]) : []);
       if (Array.isArray(j.standings)) setStandings(j.standings as Standing[]);
       if (j.status && match && j.status !== match.status) loadActive();
     } catch { /* ignore transient */ } finally { syncing.current = false; }
@@ -354,7 +359,7 @@ export default function PvpArena() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-onyx/50 mb-2">Problems</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-                  {match.problems.map((p, i) => (
+                  {problems.map((p, i) => (
                     <a key={i} href={`https://codeforces.com/contest/${p.contestId}/problem/${p.index}`} target="_blank" rel="noopener noreferrer"
                       className="p-3 rounded-xl bg-onyx/[0.03] border border-onyx/10 hover:border-[#0071BC]/40 hover:bg-[#0071BC]/[0.04] transition-colors text-center">
                       <div className="text-[15px] font-black text-onyx">{String.fromCharCode(65 + i)}</div>
@@ -376,7 +381,7 @@ export default function PvpArena() {
                       <tr className="text-onyx/45 text-[11px] uppercase tracking-wider">
                         <th className="text-left font-bold py-2 pl-2">#</th>
                         <th className="text-left font-bold py-2">Player</th>
-                        {match.problems.map((_, i) => <th key={i} className="font-bold py-2 w-9 text-center">{String.fromCharCode(65 + i)}</th>)}
+                        {problems.map((_, i) => <th key={i} className="font-bold py-2 w-9 text-center">{String.fromCharCode(65 + i)}</th>)}
                         <th className="font-bold py-2 text-center">Solved</th>
                         <th className="font-bold py-2 text-center pr-2">Pen.</th>
                       </tr>
@@ -394,7 +399,7 @@ export default function PvpArena() {
                             </span>
                             {s.student?.name || "Player"}{s.student_id === me && <span className="text-[10px] text-[#0071BC]">you</span>}
                           </td>
-                          {match.problems.map((p, i) => {
+                          {problems.map((p, i) => {
                             const k = `${p.contestId}${p.index}`; const pr = s.progress?.[k];
                             return <td key={i} className="py-2.5 text-center">{pr ? <span className="text-[#39B54A] font-black">✓</span> : <span className="text-onyx/20">·</span>}</td>;
                           })}

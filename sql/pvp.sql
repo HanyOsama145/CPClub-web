@@ -92,3 +92,12 @@ grant select, insert, update, delete on table public.pvp_matches      to authent
 grant select, insert, update, delete on table public.pvp_participants to authenticated;
 grant select on table public.pvp_matches      to anon;
 grant select on table public.pvp_participants to anon;
+
+-- Players must NOT read the problem set directly (they could peek during the
+-- countdown and pre-solve). The service-role sync route hands problems out only
+-- once the clock is live. service_role keeps full access via its table grant.
+revoke select (problems) on table public.pvp_matches from authenticated, anon;
+
+-- NOTE: pvp_wins / pvp_points / pvp_played / season_points are frozen for
+-- self-edits by the enforce_student_immutability() trigger on `students`
+-- (only the service role / admins may change them).

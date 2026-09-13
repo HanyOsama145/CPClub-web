@@ -17,6 +17,7 @@ function SignInForm() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [registrationNumber, setRegistrationNumber] = useState("");
+  const [phone, setPhone] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -57,18 +58,18 @@ function SignInForm() {
     setLoading(true);
     try {
       if (isSignUp && selectedRole === "student") {
-        if (!name || !registrationNumber) {
-          setError("Name and Registration Number are required.");
+        if (!name || !registrationNumber || !phone.trim()) {
+          setError("Name, Registration Number and Phone are required.");
           setLoading(false);
           return;
         }
-        
+
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
           options: {
             captchaToken,
-            data: { name, role: "student", registration_number: registrationNumber },
+            data: { name, role: "student", registration_number: registrationNumber, phone: phone.trim() },
           },
         });
 
@@ -382,6 +383,21 @@ function SignInForm() {
                           onChange={(e) => setRegistrationNumber(e.target.value)}
                           required
                           placeholder="e.g. 20XXXXXX"
+                          className="w-full px-4 py-3.5 bg-smoke/50 border border-onyx/10 rounded-[6px] text-[15px] text-onyx placeholder-onyx/20 focus:outline-none focus:border-indigo/40 focus:ring-2 focus:ring-indigo/[0.08] focus:bg-white transition-all duration-200"
+                        />
+                      </div>
+                    )}
+
+                    {/* Phone (Only for Sign Up) */}
+                    {isSignUp && selectedRole === "student" && (
+                      <div>
+                        <label className="block text-[12px] font-bold text-onyx/60 uppercase tracking-wider mb-2">Phone Number</label>
+                        <input
+                          type="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          required
+                          placeholder="01XXXXXXXXX"
                           className="w-full px-4 py-3.5 bg-smoke/50 border border-onyx/10 rounded-[6px] text-[15px] text-onyx placeholder-onyx/20 focus:outline-none focus:border-indigo/40 focus:ring-2 focus:ring-indigo/[0.08] focus:bg-white transition-all duration-200"
                         />
                       </div>

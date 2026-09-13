@@ -116,7 +116,9 @@
       "Bash(C:/Users/hanyo/AppData/Local/Programs/Python/Python311/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe -hide_banner -i C:/Users/hanyo/Downloads/cpclub_social/cpclub_GUESS_square.mp4)",
       "WebSearch",
       "Bash(curl -s -m 20 -H 'accept: application/json' -H 'user-agent: Mozilla/5.0' https://vjudge.net/user/solveDetail/Youssef_Elwazzan -w '\\\\n[HTTP %{http_code}]\\\\n')",
-      "Bash(git -c core.safecrlf=false status --short)"
+      "Bash(git -c core.safecrlf=false status --short)",
+      "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__get_project",
+      "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__get_organization"
     ]
   }
 }
