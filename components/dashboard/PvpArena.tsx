@@ -25,6 +25,17 @@ const fmt = (ms: number) => {
   return `${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
+// Postgres/PostgREST returns timestamptz like "2026-09-13 17:58:29.917+00"
+// (space separator, 2-digit offset) which isn't valid ISO 8601, so new Date()
+// parses it inconsistently (off by the local tz offset in some browsers).
+// Normalize to strict ISO UTC before parsing.
+const parseTs = (s?: string | null): number => {
+  if (!s) return 0;
+  let t = s.trim().replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00");
+  const ms = new Date(t).getTime();
+  return Number.isNaN(ms) ? new Date(s).getTime() : ms;
+};
+
 export default function PvpArena() {
   const { user, userProfile } = useAuth();
   const { showError, showSuccess } = useDialog();
@@ -130,8 +141,8 @@ export default function PvpArena() {
     return () => clearInterval(t);
   }, [match?.id, match?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const startMs = match?.starts_at ? new Date(match.starts_at).getTime() : 0;
-  const endMs = match?.ends_at ? new Date(match.ends_at).getTime() : 0;
+  const startMs = parseTs(match?.starts_at);
+  const endMs = parseTs(match?.ends_at);
   const phase = !match ? "none"
     : match.status === "lobby" ? "lobby"
     : match.status === "finished" ? "finished"
@@ -232,7 +243,7 @@ export default function PvpArena() {
               {phase === "countdown" && <span className="text-[13px] font-black text-[#F7931E]">Starts in {fmt(startMs - now)}</span>}
               {phase === "running" && <span className="text-[13px] font-black text-[#0071BC]">⏱ {fmt(endMs - now)} left</span>}
               {phase === "finished" && <span className="text-[13px] font-black text-[#39B54A]">Finished</span>}
-              {isHost && (phase === "lobby") && <button disabled={busy} onClick={doCancel} className="text-[12px] font-bold text-coral hover:underline">Cancel</button>}
+              {isHost && phase !== "finished" && <button disabled={busy} onClick={doCancel} className="text-[12px] font-bold text-coral hover:underline">Cancel</button>}
             </div>
           </div>
 

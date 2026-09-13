@@ -115,7 +115,8 @@
       "Bash(C:/Users/hanyo/AppData/Local/Programs/Python/Python311/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe -hide_banner -loglevel error -ss 3.2 -i C:/Users/hanyo/AppData/Local/Temp/claude/C--Users-hanyo-Desktop-CPClub-Website/6fbcf4e4-1e73-4c0e-8ec3-01f5f8016227/scratchpad/edit/part2.mp4 -vframes 1 -vf scale=520:-1 C:/Users/hanyo/AppData/Local/Temp/claude/C--Users-hanyo-Desktop-CPClub-Website/6fbcf4e4-1e73-4c0e-8ec3-01f5f8016227/scratchpad/edit/p2_check.jpg)",
       "Bash(C:/Users/hanyo/AppData/Local/Programs/Python/Python311/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe -hide_banner -i C:/Users/hanyo/Downloads/cpclub_social/cpclub_GUESS_square.mp4)",
       "WebSearch",
-      "Bash(curl -s -m 20 -H 'accept: application/json' -H 'user-agent: Mozilla/5.0' https://vjudge.net/user/solveDetail/Youssef_Elwazzan -w '\\\\n[HTTP %{http_code}]\\\\n')"
+      "Bash(curl -s -m 20 -H 'accept: application/json' -H 'user-agent: Mozilla/5.0' https://vjudge.net/user/solveDetail/Youssef_Elwazzan -w '\\\\n[HTTP %{http_code}]\\\\n')",
+      "Bash(git -c core.safecrlf=false status --short)"
     ]
   }
 }
