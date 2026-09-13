@@ -377,9 +377,9 @@ export default function StudentDashboard() {
     // Fetch leaderboard for this specific level only
     supabase
       .from("leaderboard") // view: current-season members only, safe columns only
-      .select("id, name, codeforces_handle, points, photo_url")
+      .select("id, name, codeforces_handle, points, season_points, pvp_wins, photo_url")
       .eq("level", level)
-      .order("points", { ascending: false })
+      .order("season_points", { ascending: false })
       .limit(50)
       .then(({ data }) => setLeaderboard(data || []));
     
@@ -1370,7 +1370,7 @@ export default function StudentDashboard() {
           <div className="space-y-5 sm:space-y-6">
             <div>
               <h1 className={`text-[24px] sm:text-[28px] font-black tracking-tight ${t.text}`}>Leaderboard</h1>
-              <p className={`${t.textMuted} text-[13px] mt-1`}>{String(userProfile.level || "Level 0")} &middot; ranked by Codeforces rating &middot; you&apos;re #{myRank} of {leaderboard.length}</p>
+              <p className={`${t.textMuted} text-[13px] mt-1`}>{String(userProfile.level || "Level 0")} &middot; ranked by season score &middot; you&apos;re #{myRank} of {leaderboard.length}</p>
             </div>
 
             {leaderboard.length === 0 ? (
@@ -1411,8 +1411,11 @@ export default function StudentDashboard() {
                             </span>
                           ))}
                         </div>
-                        <div className="text-[15px] font-mono font-bold mt-0.5" style={{ color: tr ? tr.color : (isDark ? "rgba(242,240,239,0.35)" : "rgba(11,12,11,0.45)") }}>{entry.points || "Unrated"}</div>
-                        {tr && <div className="text-[10px] font-bold mt-0.5" style={{ color: tr.color }}>{tr.name}</div>}
+                        <div className={`text-[17px] font-black mt-0.5 ${t.text}`}>{Number(entry.season_points || 0).toLocaleString()}<span className={`text-[10px] font-bold ${t.textFaint} ml-1`}>pts</span></div>
+                        <div className="text-[10px] font-bold mt-0.5 flex items-center justify-center gap-1.5">
+                          {tr ? <span style={{ color: tr.color }}>{tr.name} {entry.points}</span> : <span className={t.textFaint}>Unrated</span>}
+                          {Number(entry.pvp_wins) > 0 && <span className="text-[#0071BC]">· ⚔{entry.pvp_wins}</span>}
+                        </div>
                       </div>
                     );
                   })}
@@ -1428,7 +1431,8 @@ export default function StudentDashboard() {
                           <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>Student</th>
                           <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider hidden sm:table-cell`}>Handle</th>
                           <th className={`text-left px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider hidden md:table-cell`}>Rank</th>
-                          <th className={`text-right px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>Rating</th>
+                          <th className={`text-center px-3 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider hidden sm:table-cell`}>PvP</th>
+                          <th className={`text-right px-5 py-3 text-[10px] font-bold ${t.textFaint} uppercase tracking-wider`}>Score</th>
                         </tr>
                       </thead>
                       <tbody className={`divide-y ${t.tableRowAlt}`}>
@@ -1467,8 +1471,14 @@ export default function StudentDashboard() {
                                   <span className={`text-[10px] ${t.textFaint}`}>Unrated</span>
                                 )}
                               </td>
+                              <td className="px-3 py-3.5 text-center hidden sm:table-cell">
+                                {Number(student.pvp_wins) > 0
+                                  ? <span className="text-[11px] font-bold text-[#0071BC]">⚔ {student.pvp_wins}</span>
+                                  : <span className={t.textFaint}>—</span>}
+                              </td>
                               <td className="px-5 py-3.5 text-right">
-                                <span className="text-[13px] font-mono font-bold" style={{ color: tr ? tr.color : (isDark ? "rgba(242,240,239,0.25)" : "rgba(11,12,11,0.40)") }}>{student.points || "—"}</span>
+                                <span className={`text-[14px] font-black ${t.text}`}>{Number(student.season_points || 0).toLocaleString()}</span>
+                                <span className={`block text-[10px] font-mono ${t.textFaint}`}>{student.points ? `${student.points} cf` : "unrated"}</span>
                               </td>
                             </tr>
                           );

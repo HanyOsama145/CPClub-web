@@ -209,6 +209,17 @@ export default function PvpArena() {
     try { await api("cancel", { matchId: match.id }); setMatch(null); await loadActive(); }
     catch (e: any) { showError(e.message); } finally { setBusy(false); }
   };
+  // Rematch: new lobby with the same settings, re-inviting the same opponents.
+  const doRematch = async () => {
+    if (!match) return; setBusy(true);
+    try {
+      const opponents = sorted.filter((s) => s.status === "joined" && s.student_id !== me).map((s) => s.student_id);
+      const j = await api("create", { rating_min: match.rating_min, rating_max: match.rating_max, num_problems: match.num_problems, max_players: match.max_players, duration_min: match.duration_min });
+      if (opponents.length) await api("invite", { matchId: j.matchId, studentIds: opponents });
+      setFinish(null);
+      await loadActive();
+    } catch (e: any) { showError(e.message); } finally { setBusy(false); }
+  };
 
   // ── UI ──
   return (
@@ -286,6 +297,8 @@ export default function PvpArena() {
               {phase === "running" && <span className="text-[13px] font-black text-[#0071BC]">⏱ {fmt(endMs - now)} left</span>}
               {phase === "finished" && <span className="text-[13px] font-black text-[#39B54A]">Finished</span>}
               {isHost && phase !== "finished" && <button disabled={busy} onClick={doCancel} className="text-[12px] font-bold text-coral hover:underline">Cancel</button>}
+              {isHost && phase === "finished" && <button disabled={busy} onClick={doRematch} className="px-3.5 py-1.5 bg-[#0071BC] text-white text-[12px] font-bold rounded-lg hover:bg-[#2E3192] disabled:opacity-50">↻ Rematch</button>}
+              {!isHost && phase === "finished" && <button onClick={() => { setMatch(null); }} className="text-[12px] font-bold text-onyx/50 hover:text-onyx">Leave</button>}
             </div>
           </div>
 

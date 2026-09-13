@@ -81,7 +81,7 @@ export async function computeAndAwardForStudent(
 ): Promise<AchievementRunResult | null> {
   const { data: student } = await supabase
     .from("students")
-    .select("id, level, codeforces_handle, vjudge_handle, points, pvp_wins")
+    .select("id, level, codeforces_handle, vjudge_handle, points, pvp_wins, pvp_points")
     .eq("id", studentId)
     .single();
   if (!student) return null;
@@ -157,6 +157,18 @@ export async function computeAndAwardForStudent(
     { onConflict: "student_id" }
   );
   if (statsError) console.error("student_stats upsert failed:", statsError.message);
+
+  // ── Blended season score (rewards club effort + skill, fair to beginners) ──
+  //   problems×10 + sheets_completed×50 + streak×5 + cf_rating×0.1 + pvp_points
+  const season_points = Math.round(
+    total_solved * 10 +
+    sheets_completed * 50 +
+    current * 5 +
+    (Number(student.points) || 0) * 0.1 +
+    (Number(student.pvp_points) || 0)
+  );
+  const { error: spError } = await supabase.from("students").update({ season_points }).eq("id", studentId);
+  if (spError) console.error("season_points update failed:", spError.message);
 
   // ── Evaluate badge conditions ──
   const rating = Number(student.points) || 0;
