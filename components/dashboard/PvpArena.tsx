@@ -122,6 +122,14 @@ export default function PvpArena() {
     return () => clearInterval(t);
   }, [match?.id, match?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // In the lobby, poll every 4s so the host sees players join/leave — Realtime
+  // can't push other players' participant rows (RLS scopes reads to your own).
+  useEffect(() => {
+    if (!match || match.status !== "lobby") return;
+    const t = setInterval(() => pull(match.id), 4000);
+    return () => clearInterval(t);
+  }, [match?.id, match?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const startMs = match?.starts_at ? new Date(match.starts_at).getTime() : 0;
   const endMs = match?.ends_at ? new Date(match.ends_at).getTime() : 0;
   const phase = !match ? "none"
