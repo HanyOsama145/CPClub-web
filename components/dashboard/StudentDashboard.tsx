@@ -11,6 +11,7 @@ import AnimatedCounter from "./AnimatedCounter";
 import StudentCalendar from "./StudentCalendar";
 import ActivityHeatmap from "./ActivityHeatmap";
 import SettingsModal from "./SettingsModal";
+import PvpArena from "./PvpArena";
 import DriveUI from "./DriveUI";
 import ProfilePage from "./ProfilePage";
 import SpotlightTour, { TourStep } from "./SpotlightTour";
@@ -58,7 +59,7 @@ interface MaterialItem {
 // ─── Component ───────────────────────────────────────────
 export default function StudentDashboard() {
   const { user, userProfile, userName, logout, refreshUserData } = useAuth();
-  const [activeTab, setActiveTab] = useState<"overview" | "sheets" | "calendar" | "materials" | "leaderboard" | "profile">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "sheets" | "calendar" | "materials" | "leaderboard" | "pvp" | "profile">("overview");
   // ─── Dashboard theme ──────────────────────────────────────
   // "light" = matches the public website · "dark" = premium-dark (original).
   // This single value drives the whole dashboard (shell + subcomponents).
@@ -214,13 +215,13 @@ export default function StudentDashboard() {
 
   // Encouraging "join the club" experience for students who haven't joined yet.
   // Deliberately no fee/payment language — this is an invitation.
-  const renderJoinPanel = (context: "overview" | "sheets" | "materials" | "leaderboard" | "badges") => {
+  const renderJoinPanel = (context: "overview" | "sheets" | "materials" | "leaderboard" | "pvp" | "badges") => {
     const first = userName?.split(" ")[0] || "there";
     const start = seasonConfig?.season_start ? new Date(seasonConfig.season_start + "T00:00:00") : null;
     const startsSoon = !!start && start.getTime() > Date.now();
     const startLabel = start ? start.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : null;
     const what: Record<typeof context, string> = {
-      overview: "", sheets: "Training sheets", materials: "Lecture materials", leaderboard: "The leaderboard", badges: "Badges & achievements",
+      overview: "", sheets: "Training sheets", materials: "Lecture materials", leaderboard: "The leaderboard", pvp: "PvP duels", badges: "Badges & achievements",
     };
     // Locked tabs get a compact pointer back to the one invitation on the Overview.
     if (context !== "overview") {
@@ -791,6 +792,7 @@ export default function StudentDashboard() {
     { id: "calendar", label: "Schedule", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> },
     { id: "materials", label: "Materials", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg> },
     { id: "leaderboard", label: "Leaderboard", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg> },
+    { id: "pvp", label: "PvP", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.5 4l5.5 5.5M4 20l4.5-4.5m0 0L14 10l-3-3-5.5 5.5L4 14l1.5 1.5zm11-11L20 4M9.5 9.5L4 4m0 0h3.5M4 4v3.5" /></svg> },
   ];
 
   return (
@@ -1491,6 +1493,10 @@ export default function StudentDashboard() {
             <DriveUI isCoach={false} userLevel={String(userProfile.level || "Level 0")} />
           </div>
         )}
+        {/* ════════════════════ PVP TAB ════════════════════ */}
+        {activeTab === "pvp" && showJoin && renderJoinPanel("pvp")}
+        {activeTab === "pvp" && !showJoin && <PvpArena />}
+
         {/* ════════════════════ PROFILE TAB ════════════════════ */}
         {activeTab === "profile" && (
           <div className="space-y-5 sm:space-y-6">

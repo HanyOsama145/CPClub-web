@@ -81,7 +81,7 @@ export async function computeAndAwardForStudent(
 ): Promise<AchievementRunResult | null> {
   const { data: student } = await supabase
     .from("students")
-    .select("id, level, codeforces_handle, vjudge_handle, points")
+    .select("id, level, codeforces_handle, vjudge_handle, points, pvp_wins")
     .eq("id", studentId)
     .single();
   if (!student) return null;
@@ -182,6 +182,7 @@ export async function computeAndAwardForStudent(
         if (a.id === "contender_3" && !seasonEnded) ok = false; // Champion is decided at season end
         break;
       case "sprinter":  ok = weekly_solved >= t; break;
+      case "duelist":   ok = (Number(student.pvp_wins) || 0) >= t; break;
       case "journey":
         if (a.id === "journey_joined") ok = true;
         else if (a.id === "journey_first_solve") ok = total_solved >= 1;

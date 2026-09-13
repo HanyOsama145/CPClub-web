@@ -81,18 +81,18 @@ const Dialog: React.FC<DialogProps> = ({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm modal-backdrop-enter" onClick={onClose}>
-      <div className="glass-card rounded-2xl shadow-2xl max-w-md w-full modal-enter overflow-hidden" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white border border-onyx/10 rounded-2xl shadow-2xl shadow-black/20 max-w-md w-full modal-enter overflow-hidden" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={`flex items-center gap-4 p-6 border-b ${accentColor}`}>
           <div className={`${bgColor} ${iconColor} w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold flex-shrink-0`}>
             {icon}
           </div>
-          <h2 className="text-lg font-heading font-semibold text-dark-text">{title}</h2>
+          <h2 className="text-lg font-heading font-semibold text-onyx">{title}</h2>
         </div>
 
         {/* Content */}
         <div className="p-6">
-          <p className="text-dark-muted whitespace-pre-line leading-relaxed">{message}</p>
+          <p className="text-onyx/60 whitespace-pre-line leading-relaxed">{message}</p>
         </div>
 
         {/* Actions */}
@@ -100,7 +100,7 @@ const Dialog: React.FC<DialogProps> = ({
           {showCancel && (
             <button
               onClick={onClose}
-              className="flex-1 px-4 py-2.5 text-dark-muted bg-dark-elevated/60 border border-dark-border/40 rounded-xl hover:bg-dark-elevated hover:text-dark-text transition-all duration-200 font-medium text-sm"
+              className="flex-1 px-4 py-2.5 text-onyx/60 bg-onyx/[0.04] border border-onyx/15 rounded-xl hover:bg-onyx/[0.08] hover:text-onyx transition-all duration-200 font-medium text-sm"
             >
               {cancelText}
             </button>

@@ -42,6 +42,8 @@ function glyph(category: string, id?: string): React.ReactNode {
       return (<path d="M12 2.6l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.7 6.6 19.6l1-6.1L3.2 9.1l6.1-.9z" fill="#fff" />);
     case "sprinter": // lightning
       return (<path d="M13.5 2L5 13.6h5.2L9.4 22 19 9.9h-5.6z" fill="#fff" />);
+    case "duelist": // crossed swords
+      return (<g fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4l9.5 9.5" /><path d="M20 4l-9.5 9.5" /><path d="M14.5 12.5l3 3 1.5-1.5-3-3z" fill="#fff" /><path d="M9.5 12.5l-3 3L5 14l3-3z" fill="#fff" /><path d="M8 18l2 2" /><path d="M16 18l-2 2" /></g>);
     default:
       return (<circle cx="12" cy="12" r="7" fill="#fff" />);
   }
