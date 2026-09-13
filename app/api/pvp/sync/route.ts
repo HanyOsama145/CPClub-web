@@ -37,13 +37,13 @@ export async function POST(request: Request) {
 
     // Not live yet (lobby / countdown / finished) → just return current state.
     if (match.status !== "running" || now < startMs) {
-      return NextResponse.json({ status: match.status, starts_at: match.starts_at, ends_at: match.ends_at, standings: await standings() });
+      return NextResponse.json({ status: match.status, starts_at: match.starts_at, ends_at: match.ends_at, server_now: Date.now(), standings: await standings() });
     }
 
     // Throttle CF polling across the many clients that may call this at once.
     const lastSync = match.last_synced_at ? new Date(match.last_synced_at).getTime() : 0;
     if (now - lastSync < THROTTLE_MS) {
-      return NextResponse.json({ status: match.status, starts_at: match.starts_at, ends_at: match.ends_at, standings: await standings() });
+      return NextResponse.json({ status: match.status, starts_at: match.starts_at, ends_at: match.ends_at, server_now: Date.now(), standings: await standings() });
     }
     await db.from("pvp_matches").update({ last_synced_at: new Date().toISOString() }).eq("id", matchId);
 
@@ -104,10 +104,10 @@ export async function POST(request: Request) {
           }
         }
       }
-      return NextResponse.json({ status: "finished", starts_at: match.starts_at, ends_at: match.ends_at, winner_id: winner?.student_id, standings: await standings() });
+      return NextResponse.json({ status: "finished", starts_at: match.starts_at, ends_at: match.ends_at, server_now: Date.now(), winner_id: winner?.student_id, standings: await standings() });
     }
 
-    return NextResponse.json({ status: "running", starts_at: match.starts_at, ends_at: match.ends_at, standings: await standings() });
+    return NextResponse.json({ status: "running", starts_at: match.starts_at, ends_at: match.ends_at, server_now: Date.now(), standings: await standings() });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Something went wrong." }, { status: 500 });
   }

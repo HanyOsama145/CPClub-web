@@ -48,6 +48,9 @@ export default function PvpArena() {
   const [busy, setBusy] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const syncing = useRef(false);
+  // Difference between the server clock and this device's clock, so the countdown
+  // is correct even if the user's machine clock is wrong. Updated from every sync.
+  const clockOffset = useRef(0);
 
   const cfVerified = !!(userProfile as any)?.cf_verified_at;
   const stats = {
@@ -97,6 +100,7 @@ export default function PvpArena() {
     syncing.current = true;
     try {
       const j = await api("sync", { matchId });
+      if (typeof j.server_now === "number") { clockOffset.current = j.server_now - Date.now(); setNow(Date.now() + clockOffset.current); }
       if (Array.isArray(j.standings)) setStandings(j.standings as Standing[]);
       if (j.status && match && j.status !== match.status) loadActive();
     } catch { /* ignore transient */ } finally { syncing.current = false; }
@@ -104,8 +108,8 @@ export default function PvpArena() {
 
   useEffect(() => { loadActive(); }, [loadActive]);
 
-  // Tick for countdown/timer.
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  // Tick for countdown/timer, corrected by the server clock offset.
+  useEffect(() => { const t = setInterval(() => setNow(Date.now() + clockOffset.current), 1000); return () => clearInterval(t); }, []);
 
   // Realtime: re-read on any change to my match / its participants.
   useEffect(() => {
