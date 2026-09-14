@@ -12,6 +12,7 @@ import StudentCalendar from "./StudentCalendar";
 import ActivityHeatmap from "./ActivityHeatmap";
 import SettingsModal from "./SettingsModal";
 import PvpArena from "./PvpArena";
+import PracticeHub from "./PracticeHub";
 import DriveUI from "./DriveUI";
 import ProfilePage from "./ProfilePage";
 import SpotlightTour, { TourStep } from "./SpotlightTour";
@@ -59,7 +60,7 @@ interface MaterialItem {
 // ─── Component ───────────────────────────────────────────
 export default function StudentDashboard() {
   const { user, userProfile, userName, logout, refreshUserData } = useAuth();
-  const [activeTab, setActiveTab] = useState<"overview" | "sheets" | "calendar" | "materials" | "leaderboard" | "pvp" | "profile">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "sheets" | "practice" | "calendar" | "materials" | "leaderboard" | "pvp" | "profile">("overview");
   // ─── Dashboard theme ──────────────────────────────────────
   // "light" = matches the public website · "dark" = premium-dark (original).
   // This single value drives the whole dashboard (shell + subcomponents).
@@ -215,13 +216,13 @@ export default function StudentDashboard() {
 
   // Encouraging "join the club" experience for students who haven't joined yet.
   // Deliberately no fee/payment language — this is an invitation.
-  const renderJoinPanel = (context: "overview" | "sheets" | "materials" | "leaderboard" | "pvp" | "badges") => {
+  const renderJoinPanel = (context: "overview" | "sheets" | "practice" | "materials" | "leaderboard" | "pvp" | "badges") => {
     const first = userName?.split(" ")[0] || "there";
     const start = seasonConfig?.season_start ? new Date(seasonConfig.season_start + "T00:00:00") : null;
     const startsSoon = !!start && start.getTime() > Date.now();
     const startLabel = start ? start.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : null;
     const what: Record<typeof context, string> = {
-      overview: "", sheets: "Training sheets", materials: "Lecture materials", leaderboard: "The leaderboard", pvp: "PvP duels", badges: "Badges & achievements",
+      overview: "", sheets: "Training sheets", practice: "Practice recommendations", materials: "Lecture materials", leaderboard: "The leaderboard", pvp: "PvP duels", badges: "Badges & achievements",
     };
     // Locked tabs get a compact pointer back to the one invitation on the Overview.
     if (context !== "overview") {
@@ -789,6 +790,7 @@ export default function StudentDashboard() {
   const navItems = [
     { id: "overview", label: "Overview", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg> },
     { id: "sheets", label: "Sheets", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg> },
+    { id: "practice", label: "Practice", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> },
     { id: "calendar", label: "Schedule", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> },
     { id: "materials", label: "Materials", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg> },
     { id: "pvp", label: "PvP", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" y1="19" x2="19" y2="13" /><line x1="16" y1="16" x2="20" y2="20" /><line x1="19" y1="21" x2="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" y1="14" x2="9" y2="18" /><line x1="7" y1="17" x2="4" y2="20" /><line x1="3" y1="19" x2="5" y2="21" /></svg> },
@@ -802,7 +804,7 @@ export default function StudentDashboard() {
 
       {/* ─── Top Navigation ─── */}
       <header className={`${t.header} sticky top-0 z-50 relative ${t.headerGlow} transition-colors duration-300`}>
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
           <div className="flex items-center gap-4 sm:gap-8">
             <div className="flex items-center shrink-0">
               <img src="/cpclub-students.png" alt="CPCLUB Students" className="h-10 sm:h-12 w-auto max-w-[200px] sm:max-w-[280px] object-contain" />
@@ -930,7 +932,7 @@ export default function StudentDashboard() {
       </header>
 
       {/* ─── Main Content ─── */}
-      <main className="relative z-[1] flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 overflow-y-auto dashboard-area">
+      <main className="relative z-[1] flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-8 overflow-y-auto dashboard-area">
 
       {!membershipLoaded ? (
         <div className="h-full w-full flex items-center justify-center py-24">
@@ -1503,6 +1505,12 @@ export default function StudentDashboard() {
             <DriveUI isCoach={false} userLevel={String(userProfile.level || "Level 0")} />
           </div>
         )}
+        {/* ════════════════════ PRACTICE TAB ════════════════════ */}
+        {activeTab === "practice" && showJoin && renderJoinPanel("practice")}
+        {activeTab === "practice" && !showJoin && (
+          <PracticeHub handle={userProfile.codeforces_handle ? String(userProfile.codeforces_handle) : null} cfRating={Number(userProfile.points) || 0} />
+        )}
+
         {/* ════════════════════ PVP TAB ════════════════════ */}
         {activeTab === "pvp" && showJoin && renderJoinPanel("pvp")}
         {activeTab === "pvp" && !showJoin && <PvpArena />}

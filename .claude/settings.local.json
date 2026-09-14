@@ -118,7 +118,12 @@
       "Bash(curl -s -m 20 -H 'accept: application/json' -H 'user-agent: Mozilla/5.0' https://vjudge.net/user/solveDetail/Youssef_Elwazzan -w '\\\\n[HTTP %{http_code}]\\\\n')",
       "Bash(git -c core.safecrlf=false status --short)",
       "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__get_project",
-      "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__get_organization"
+      "mcp__f3a0399b-c863-41f8-8083-d21f4044102b__get_organization",
+      "Bash(grep -n \"height: \\\\`\\\\|height:\\\\`\\\\|items-end\" components/dashboard/AdminAnalytics.tsx)",
+      "Bash(curl -s -m 20 https://codeforces.com/api/user.rating?handle=Youssef_Elwazzan)",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); r=d.get\\('result',[]\\); ac=[s for s in r if s.get\\('verdict'\\)=='OK']; print\\('status',d['status'],'| submissions:',len\\(r\\),'| AC:',len\\(ac\\)\\); p=ac[0]['problem'] if ac else {}; print\\('has tags/rating:', 'tags' in p, 'rating' in p\\)\")",
+      "Bash(curl -s -m 25 \"https://codeforces.com/api/problemset.problems\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('status',d['status'],'| problems:',len\\(d['result']['problems']\\)\\)\")"
     ]
   }
 }

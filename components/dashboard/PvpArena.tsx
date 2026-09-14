@@ -228,7 +228,7 @@ export default function PvpArena() {
 
   // ── UI ──
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       {finish && <FinishOverlay result={finish} onClose={() => setFinish(null)} />}
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">

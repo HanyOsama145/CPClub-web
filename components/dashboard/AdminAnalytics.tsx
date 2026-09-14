@@ -126,13 +126,19 @@ export default function AdminAnalytics() {
             <h3 className="text-sm font-bold text-dark-text">Last 14 days</h3>
             <div className="text-[11px] text-dark-muted">{summary?.unique_30d ?? 0} unique visitors in 30 days</div>
           </div>
-          <div className="flex items-end gap-1.5 h-40">
+          <div className="flex items-stretch gap-1.5 h-40">
             {(summary?.daily || []).map((d, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-1.5 group">
-                <div className="w-full rounded-t-md bg-[#0071BC] group-hover:bg-[#29ABE2] transition-colors relative" style={{ height: `${(d.views / maxDaily) * 100}%`, minHeight: d.views > 0 ? 4 : 1 }}>
-                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] font-bold text-dark-text opacity-0 group-hover:opacity-100 whitespace-nowrap">{d.views}</div>
+              <div key={i} className="flex-1 h-full flex flex-col group">
+                {/* Bar track fills the column height so the bar's % scales correctly */}
+                <div className="flex-1 flex items-end min-h-0">
+                  <div
+                    className="w-full rounded-t-md bg-[#0071BC] group-hover:bg-[#29ABE2] transition-colors relative"
+                    style={{ height: `${Math.max((d.views / maxDaily) * 100, d.views > 0 ? 6 : 0)}%` }}
+                  >
+                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] font-bold text-dark-text opacity-0 group-hover:opacity-100 whitespace-nowrap">{d.views}</div>
+                  </div>
                 </div>
-                <span className="text-[9px] text-dark-muted whitespace-nowrap rotate-0">{d.d.split(" ")[1]}</span>
+                <span className="mt-1.5 text-center text-[9px] text-dark-muted whitespace-nowrap">{d.d.split(" ")[1]}</span>
               </div>
             ))}
           </div>
