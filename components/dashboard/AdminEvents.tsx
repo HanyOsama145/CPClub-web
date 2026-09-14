@@ -22,7 +22,15 @@ export default function AdminEvents() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
-  const [formData, setFormData] = useState({ title: "", date: "", description: "", image: "", link: "" });
+  const [formData, setFormData] = useState({ title: "", date: "", event_date: "", description: "", image: "", link: "" });
+
+  // ISO date (from the picker) → display string like "05 FEB 2026".
+  const toDisplayDate = (iso: string) => {
+    if (!iso) return "";
+    const d = new Date(iso + "T00:00:00");
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
+  };
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -48,7 +56,9 @@ export default function AdminEvents() {
 
   const fetchEvents = async () => {
     try {
-      const { data, error: err } = await supabase.from("events").select("*").order("created_at", { ascending: false });
+      const { data, error: err } = await supabase.from("events").select("*")
+        .order("event_date", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false });
       if (err) throw err;
       setEvents(data || []);
     } catch (err: any) {
@@ -79,7 +89,7 @@ export default function AdminEvents() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Failed to create event");
 
-      setFormData({ title: "", date: "", description: "", image: "", link: "" });
+      setFormData({ title: "", date: "", event_date: "", description: "", image: "", link: "" });
       fetchEvents();
     } catch (err: any) {
       setError(err.message);
@@ -147,14 +157,17 @@ export default function AdminEvents() {
                 onChange={e => setFormData({ ...formData, title: e.target.value })}
                 className="w-full bg-dark-bg/50 border border-dark-border/50 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-primary/50 transition-colors"
               />
-              <input
-                type="text"
-                placeholder="Date (e.g. 16 MAY 2026)"
-                required
-                value={formData.date}
-                onChange={e => setFormData({ ...formData, date: e.target.value })}
-                className="w-full bg-dark-bg/50 border border-dark-border/50 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-primary/50 transition-colors"
-              />
+              <div>
+                <label className="block text-xs font-semibold text-dark-muted mb-1.5">Event date</label>
+                <input
+                  type="date"
+                  required
+                  value={formData.event_date}
+                  onChange={e => setFormData({ ...formData, event_date: e.target.value, date: toDisplayDate(e.target.value) })}
+                  className="w-full bg-dark-bg/50 border border-dark-border/50 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-primary/50 transition-colors [color-scheme:dark]"
+                />
+                {formData.date && <p className="text-[11px] text-dark-muted/70 mt-1">Shows on the site as <span className="text-primary font-semibold">{formData.date}</span></p>}
+              </div>
               <textarea
                 placeholder="Description"
                 rows={4}

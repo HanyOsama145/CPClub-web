@@ -17,7 +17,8 @@ export async function GET() {
   try {
     const { data: events, error } = await supabasePublic
       .from("events")
-      .select("id, title, date, description, image, link, created_at")
+      .select("id, title, date, event_date, description, image, link, created_at")
+      .order("event_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false });
 
     if (error) throw error;
@@ -61,10 +62,15 @@ export async function POST(req: Request) {
 
     // 3. Process the event creation
     const eventData = await req.json();
-    const { title, date, description, image, link } = eventData;
+    const { title, date, event_date, description, image, link } = eventData;
 
     if (!title || !date || typeof title !== "string" || typeof date !== "string") {
       return NextResponse.json({ message: "Title and Date are required" }, { status: 400 });
+    }
+
+    // event_date drives sorting — must be an ISO date (YYYY-MM-DD) from the picker.
+    if (!event_date || typeof event_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(event_date)) {
+      return NextResponse.json({ message: "A valid event date is required" }, { status: 400 });
     }
 
     if (title.length > 300 || date.length > 100) {
@@ -82,6 +88,7 @@ export async function POST(req: Request) {
         {
           title: title.slice(0, 300),
           date: date.slice(0, 100),
+          event_date,
           description: safeDescription,
           image: safeImage,
           link: safeLink

@@ -21,6 +21,7 @@ export default async function EventsPage() {
   const { data: postsData } = await supabase
     .from("events")
     .select("*")
+    .order("event_date", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
 
   const posts: Post[] = postsData || [];
