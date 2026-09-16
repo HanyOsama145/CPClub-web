@@ -655,7 +655,7 @@ export default function StudentDashboard() {
     textMuted: isDark ? "text-smoke/60" : "text-onyx/60",
     textFaint: isDark ? "text-smoke/40" : "text-onyx/45",
     // Header — light, blends into the light dashboard body
-    header: isDark ? "glass border-b border-white/[0.06]" : "bg-[#F2F0EF]/85 backdrop-blur-xl border-b border-onyx/10",
+    header: isDark ? "glass border-b border-white/[0.06]" : "bg-white/95 backdrop-blur-xl border-b border-onyx/10",
     headerGlow: "",
     // Nav
     navActive: isDark ? "bg-[#0071BC] text-white shadow-lg shadow-[#0071BC]/25" : "bg-[#0071BC] text-white shadow-sm shadow-[#0071BC]/20",
