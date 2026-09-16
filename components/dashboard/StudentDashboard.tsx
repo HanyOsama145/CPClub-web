@@ -999,7 +999,7 @@ export default function StudentDashboard() {
             {/* ═══ Hero band: identity · rating ring · streak ═══ */}
             <div className={`${t.card} rounded-2xl p-5 sm:p-6 relative overflow-hidden`}>
               <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#29ABE2]/[0.06] blur-3xl pointer-events-none" aria-hidden />
-              <div className="relative flex flex-col lg:flex-row lg:items-center gap-6">
+              <div className="relative flex flex-col md:flex-row md:items-center gap-6">
                 {/* Identity */}
                 <div className="flex items-center gap-4 flex-1 min-w-0">
                   <div className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-gradient-to-br from-[#29ABE2] to-[#0071BC] flex items-center justify-center text-white text-[20px] font-black shadow-lg shadow-[#0071BC]/25">
@@ -1040,7 +1040,7 @@ export default function StudentDashboard() {
                 </div>
 
                 {/* Rating ring */}
-                <div data-tour="rating" className="flex items-center gap-4 lg:px-6 lg:border-x border-onyx/[0.06]">
+                <div data-tour="rating" className="flex items-center gap-4 md:px-6 md:border-x border-onyx/[0.06]">
                   <svg width="84" height="84" viewBox="0 0 84 84" className="shrink-0" role="img" aria-label={`Rating ${cfRating || "unrated"}`}>
                     <circle cx="42" cy="42" r="34" fill="none" stroke={ringTrack} strokeWidth="8" />
                     <circle cx="42" cy="42" r="34" fill="none" stroke={tier ? tier.color : "#6B7280"} strokeWidth="8" strokeLinecap="round"
