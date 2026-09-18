@@ -126,7 +126,8 @@
       "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('status',d['status'],'| problems:',len\\(d['result']['problems']\\)\\)\")",
       "Bash(cd \"C:/Users/hanyo/Desktop/CPClub Website\" && cp \"C:/Users/hanyo/Downloads/CPClub.png\" public/CPClub.png && ls -la public/CPClub.png)",
       "Bash(node -e \"console.log\\(require\\('./package.json'\\).scripts\\)\")",
-      "mcp__e3de507a-37df-4026-a419-945671b29b7e__read_file_content"
+      "mcp__e3de507a-37df-4026-a419-945671b29b7e__read_file_content",
+      "Bash(npm run *)"
     ]
   }
 }
