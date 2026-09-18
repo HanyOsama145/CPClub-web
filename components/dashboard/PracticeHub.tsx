@@ -48,7 +48,10 @@ export default function PracticeHub({ handle, cfRating }: { handle?: string | nu
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[24px] sm:text-[28px] font-black tracking-tight text-onyx flex items-center gap-2">🎯 Practice</h1>
+        <h1 className="text-[24px] sm:text-[28px] font-black tracking-tight text-onyx flex items-center gap-2.5">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#0071BC" strokeWidth={2} className="w-7 h-7"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.6" fill="#0071BC" /></svg>
+          Practice
+        </h1>
         <p className="text-sm text-onyx/60 mt-0.5">Personalised for <b>{handle}</b>{!loading && ` · ${totalSolved} solved`}.</p>
       </div>
 

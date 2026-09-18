@@ -13,6 +13,7 @@ import ActivityHeatmap from "./ActivityHeatmap";
 import SettingsModal from "./SettingsModal";
 import PvpArena from "./PvpArena";
 import PracticeHub from "./PracticeHub";
+import LearnHub from "./LearnHub";
 import DriveUI from "./DriveUI";
 import ProfilePage from "./ProfilePage";
 import SpotlightTour, { TourStep } from "./SpotlightTour";
@@ -60,7 +61,7 @@ interface MaterialItem {
 // ─── Component ───────────────────────────────────────────
 export default function StudentDashboard() {
   const { user, userProfile, userName, logout, refreshUserData } = useAuth();
-  const [activeTab, setActiveTab] = useState<"overview" | "sheets" | "practice" | "calendar" | "materials" | "leaderboard" | "pvp" | "profile">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "sheets" | "practice" | "learn" | "calendar" | "materials" | "leaderboard" | "pvp" | "profile">("overview");
   // ─── Dashboard theme ──────────────────────────────────────
   // "light" = matches the public website · "dark" = premium-dark (original).
   // This single value drives the whole dashboard (shell + subcomponents).
@@ -216,13 +217,13 @@ export default function StudentDashboard() {
 
   // Encouraging "join the club" experience for students who haven't joined yet.
   // Deliberately no fee/payment language — this is an invitation.
-  const renderJoinPanel = (context: "overview" | "sheets" | "practice" | "materials" | "leaderboard" | "pvp" | "badges") => {
+  const renderJoinPanel = (context: "overview" | "sheets" | "practice" | "learn" | "materials" | "leaderboard" | "pvp" | "badges") => {
     const first = userName?.split(" ")[0] || "there";
     const start = seasonConfig?.season_start ? new Date(seasonConfig.season_start + "T00:00:00") : null;
     const startsSoon = !!start && start.getTime() > Date.now();
     const startLabel = start ? start.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : null;
     const what: Record<typeof context, string> = {
-      overview: "", sheets: "Training sheets", practice: "Practice recommendations", materials: "Lecture materials", leaderboard: "The leaderboard", pvp: "PvP duels", badges: "Badges & achievements",
+      overview: "", sheets: "Training sheets", practice: "Practice recommendations", learn: "Learn lessons", materials: "Lecture materials", leaderboard: "The leaderboard", pvp: "PvP duels", badges: "Badges & achievements",
     };
     // Locked tabs get a compact pointer back to the one invitation on the Overview.
     if (context !== "overview") {
@@ -780,6 +781,9 @@ export default function StudentDashboard() {
     { target: '[data-tour="sheets-preview"]', title: "Sheet progress", body: "A snapshot of your training sheets with a progress ring for each. Click any to jump straight into it." },
     { target: '[data-tour="announcements"]', title: "Announcements & what's next", body: "Coach announcements and your upcoming sessions, contests, and deadlines — right here so you never miss one." },
     { target: '[data-tour="nav-sheets"]', title: "Training sheets", body: "That was your Overview. Use these tabs to go deeper — Sheets is your full weekly practice, and it syncs automatically." },
+    { target: '[data-tour="nav-learn"]', title: "Learn — new!", body: "Animated, line-by-line walkthroughs of every topic in your level: arrays, recursion trees, graphs and DP tables you can even run on your own input. Perfect for when you can't picture how the code works." },
+    { target: '[data-tour="nav-practice"]', title: "Practice — new!", body: "Live problem recommendations and topic-mastery bars, pulled straight from your Codeforces account. It always knows what to give you next." },
+    { target: '[data-tour="nav-pvp"]', title: "PvP Arena — new!", body: "Start or join a live match — invite one or several clubmates to race through the same Codeforces problems. Whoever solves the most, fastest, tops the arena board. Open it for a quick how-it-works demo." },
     { target: '[data-tour="nav-calendar"]', title: "Schedule", body: "Sessions, contests, and sheet deadlines all live here — with a reminder on session days." },
     { target: '[data-tour="nav-leaderboard"]', title: "Leaderboard", body: "See how you rank against everyone in your level, colored by Codeforces tier." },
     { target: '[data-tour="nav-materials"]', title: "Materials", body: "Lecture slides, recordings, and editorials for your level, all in one place." },
@@ -791,6 +795,7 @@ export default function StudentDashboard() {
     { id: "overview", label: "Overview", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg> },
     { id: "sheets", label: "Sheets", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg> },
     { id: "practice", label: "Practice", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> },
+    { id: "learn", label: "Learn", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M22 10L12 5 2 10l10 5 10-5z" /><path d="M6 12v5c0 1 2.5 2.5 6 2.5s6-1.5 6-2.5v-5" /><path d="M22 10v6" /></svg> },
     { id: "calendar", label: "Schedule", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> },
     { id: "materials", label: "Materials", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg> },
     { id: "pvp", label: "PvP", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" y1="19" x2="19" y2="13" /><line x1="16" y1="16" x2="20" y2="20" /><line x1="19" y1="21" x2="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" y1="14" x2="9" y2="18" /><line x1="7" y1="17" x2="4" y2="20" /><line x1="3" y1="19" x2="5" y2="21" /></svg> },
@@ -879,7 +884,7 @@ export default function StudentDashboard() {
                       onClick={() => { setActiveTab("profile"); setProfileView("badges"); setProfileDropdownOpen(false); }}
                       className={`w-full text-left px-4 py-2 text-[13px] ${t.dropdownItem} hover:text-[#0071BC] transition-colors flex items-center gap-2.5`}
                     >
-                      <span className="w-4 h-4 flex items-center justify-center text-[13px] leading-none">🏅</span>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></svg>
                       <span className="flex-1">Badges</span>
                       {(() => { const n = earnedBadges.filter(b => b.student_id === String(userProfile?.id)).length; return n > 0 ? <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#29ABE2]/15 text-[#29ABE2]">{n}</span> : null; })()}
                     </button>
@@ -1505,6 +1510,10 @@ export default function StudentDashboard() {
             <DriveUI isCoach={false} userLevel={String(userProfile.level || "Level 0")} />
           </div>
         )}
+        {/* ════════════════════ LEARN TAB ════════════════════ */}
+        {activeTab === "learn" && showJoin && renderJoinPanel("learn")}
+        {activeTab === "learn" && !showJoin && <LearnHub level={String(userProfile.level || "Level 0")} />}
+
         {/* ════════════════════ PRACTICE TAB ════════════════════ */}
         {activeTab === "practice" && showJoin && renderJoinPanel("practice")}
         {activeTab === "practice" && !showJoin && (
@@ -1534,7 +1543,7 @@ export default function StudentDashboard() {
                     <div className={`${t.card} rounded-2xl p-5 sm:p-6`}>
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                         <div className="flex items-center gap-2">
-                          <span className="text-[16px] leading-none">🏅</span>
+                          <svg className="w-[18px] h-[18px] text-[#F7931E]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></svg>
                           <h3 className={`text-[14px] font-bold ${t.text}`}>Earned badges</h3>
                           <span className={`text-[11px] ${t.textFaint}`}>{earnedDefs.length}/{achievementDefs.length}</span>
                         </div>
@@ -1545,7 +1554,7 @@ export default function StudentDashboard() {
                       </div>
                       {earnedDefs.length === 0 ? (
                         <div className="text-center py-10">
-                          <div className="text-[32px] leading-none mb-2 grayscale opacity-40">🏅</div>
+                          <svg className="w-9 h-9 mx-auto mb-2 text-onyx/25" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></svg>
                           <p className={`text-[13px] font-bold ${t.text}`}>No badges yet</p>
                           <p className={`text-[12px] ${t.textFaint} mt-1`}>Solve problems, keep a streak, and finish sheets — badges unlock on your next progress sync.</p>
                         </div>

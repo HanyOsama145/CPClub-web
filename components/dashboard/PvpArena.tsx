@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/AuthContext";
 import { useDialog } from "@/lib/DialogContext";
+import PvpDemo from "./PvpDemo";
 
 interface Problem { contestId: number; index: string; rating: number; name: string; }
 interface MatchRow {
@@ -234,9 +235,9 @@ export default function PvpArena() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-[24px] sm:text-[28px] font-black tracking-tight text-onyx flex items-center gap-2">
-            <span>⚔️</span> PvP Arena
+            <svg viewBox="0 0 24 24" fill="none" stroke="#0071BC" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-7 h-7"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" y1="19" x2="19" y2="13" /><line x1="16" y1="16" x2="20" y2="20" /><line x1="19" y1="21" x2="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" y1="14" x2="9" y2="18" /><line x1="7" y1="17" x2="4" y2="20" /><line x1="3" y1="19" x2="5" y2="21" /></svg> PvP Arena
           </h1>
-          <p className="text-sm text-onyx/60 mt-0.5">Challenge teammates to a live Codeforces duel.</p>
+          <p className="text-sm text-onyx/60 mt-0.5">Race teammates through the same Codeforces problems — 1-v-1 or a whole lobby.</p>
         </div>
         <div className="flex gap-3">
           {[["Wins", stats.wins, "#39B54A"], ["Points", stats.points, "#0071BC"], ["Played", stats.played, "#161B39"]].map(([l, v, c]) => (
@@ -247,6 +248,9 @@ export default function PvpArena() {
           ))}
         </div>
       </div>
+
+      {/* How it works — shown while idle */}
+      {phase === "none" && !showCreate && <PvpDemo />}
 
       {!cfVerified && (
         <div className="p-4 rounded-xl bg-[#F7931E]/10 border border-[#F7931E]/25 text-[13px] text-onyx">
@@ -259,7 +263,10 @@ export default function PvpArena() {
         <div className="space-y-2">
           {invites.map((inv) => (
             <div key={inv.matchId} className="flex items-center justify-between gap-3 p-4 rounded-xl bg-[#0071BC]/[0.06] border border-[#0071BC]/20">
-              <div className="text-[13px] font-semibold text-onyx">⚔️ You&rsquo;ve been invited to a duel.</div>
+              <div className="text-[13px] font-semibold text-onyx flex items-center gap-2">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#0071BC" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" y1="19" x2="19" y2="13" /><line x1="16" y1="16" x2="20" y2="20" /><line x1="19" y1="21" x2="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" y1="14" x2="9" y2="18" /><line x1="7" y1="17" x2="4" y2="20" /><line x1="3" y1="19" x2="5" y2="21" /></svg>
+                You&rsquo;ve been invited to a duel.
+              </div>
               <div className="flex gap-2">
                 <button disabled={busy || !cfVerified} onClick={() => doRespond(inv.matchId, true)} className="px-4 py-2 bg-[#39B54A] text-white text-[12px] font-bold rounded-lg hover:bg-[#2e9c3c] disabled:opacity-50">Accept</button>
                 <button disabled={busy} onClick={() => doRespond(inv.matchId, false)} className="px-4 py-2 bg-onyx/5 text-onyx/60 text-[12px] font-bold rounded-lg hover:bg-onyx/10">Decline</button>
@@ -456,7 +463,10 @@ function CreatePanel({ api, onCreated, onCancel }: { api: (p: string, b?: Record
 
   return (
     <div className="p-6 rounded-2xl bg-white border border-onyx/10 space-y-6">
-      <h3 className="text-[17px] font-black text-onyx flex items-center gap-2">⚔️ Create a duel</h3>
+      <h3 className="text-[17px] font-black text-onyx flex items-center gap-2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0071BC" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" y1="19" x2="19" y2="13" /><line x1="16" y1="16" x2="20" y2="20" /><line x1="19" y1="21" x2="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" y1="14" x2="9" y2="18" /><line x1="7" y1="17" x2="4" y2="20" /><line x1="3" y1="19" x2="5" y2="21" /></svg>
+        Create a duel
+      </h3>
 
       {/* Rating range */}
       <div>

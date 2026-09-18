@@ -20,7 +20,7 @@ interface Props {
 interface Rect { top: number; left: number; width: number; height: number; }
 
 const PAD = 8;
-const CARD_W = 340;
+const CARD_W = 390;
 
 export default function SpotlightTour({ open, steps, onClose }: Props) {
   const [i, setI] = useState(0);
@@ -94,7 +94,7 @@ export default function SpotlightTour({ open, steps, onClose }: Props) {
       return { top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: cardW };
     }
     // Estimate the card height so we can keep it fully on-screen on small phones.
-    const estH = 220;
+    const estH = 250;
     const spaceBelow = vh - (rect.top + rect.height);
     const spaceAbove = rect.top;
     let top: number;
@@ -134,7 +134,7 @@ export default function SpotlightTour({ open, steps, onClose }: Props) {
 
       {/* Tooltip / slide card */}
       <div
-        className="absolute rounded-2xl p-5 shadow-2xl"
+        className="absolute rounded-2xl p-6 shadow-2xl"
         style={{
           ...cardStyle,
           background: "linear-gradient(135deg, #171c2e 0%, #12172a 100%)",
@@ -142,24 +142,33 @@ export default function SpotlightTour({ open, steps, onClose }: Props) {
         }}
       >
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-[16px] font-black tracking-tight text-smoke leading-snug">{step.title}</h3>
-          <button onClick={onClose} className="text-[11px] font-bold text-smoke/45 hover:text-smoke transition-colors shrink-0 mt-0.5">Skip</button>
+          <h3 className="text-[19px] font-black tracking-tight text-smoke leading-snug">{step.title}</h3>
+          <button onClick={onClose} className="text-[12px] font-bold text-smoke/45 hover:text-smoke transition-colors shrink-0 mt-1">Skip</button>
         </div>
-        <p className="text-[13px] text-smoke/65 mt-2 leading-relaxed">{step.body}</p>
+        <p className="text-[14.5px] text-smoke/70 mt-2.5 leading-relaxed">{step.body}</p>
 
-        <div className="flex items-center justify-between mt-5">
-          <div className="flex gap-1.5">
-            {steps.map((_, idx) => (
-              <span key={idx} className={`h-1.5 rounded-full transition-all ${idx === i ? "w-5 bg-[#29ABE2]" : "w-1.5 bg-white/20"}`} />
-            ))}
-          </div>
-          <div className="flex gap-2">
+        <div className="flex items-center justify-between gap-3 mt-5">
+          {steps.length <= 8 ? (
+            <div className="flex gap-1.5 min-w-0 flex-wrap">
+              {steps.map((_, idx) => (
+                <span key={idx} className={`h-1.5 rounded-full transition-all ${idx === i ? "w-5 bg-[#29ABE2]" : "w-1.5 bg-white/20"}`} />
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-16 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div className="h-full bg-[#29ABE2] transition-all duration-200" style={{ width: `${((i + 1) / steps.length) * 100}%` }} />
+              </div>
+              <span className="text-[11px] font-bold text-smoke/45 tabular-nums">{i + 1}/{steps.length}</span>
+            </div>
+          )}
+          <div className="flex gap-2 shrink-0">
             {i > 0 && (
-              <button onClick={() => setI(v => Math.max(0, v - 1))} className="px-3.5 py-1.5 rounded-lg text-[12px] font-bold text-smoke/60 hover:text-smoke transition-colors">Back</button>
+              <button onClick={() => setI(v => Math.max(0, v - 1))} className="px-4 py-2 rounded-lg text-[13px] font-bold text-smoke/60 hover:text-smoke transition-colors">Back</button>
             )}
             <button
               onClick={() => (isLast ? onClose() : setI(v => v + 1))}
-              className="px-4 py-1.5 rounded-lg text-[12px] font-bold bg-[#0071BC] text-white hover:bg-[#1a86d0] transition-colors"
+              className="px-5 py-2 rounded-lg text-[13px] font-bold bg-[#0071BC] text-white hover:bg-[#1a86d0] transition-colors"
             >
               {isLast ? "Got it" : "Next"}
             </button>

@@ -24,6 +24,10 @@ export default function SettingsModal({ onClose, onVerify }: Props) {
   // Security State
   const [password, setPassword] = useState("");
 
+  // PvP invite privacy (students only)
+  const [pvpInvites, setPvpInvites] = useState<"level" | "anyone" | "nobody">("level");
+  const [savingPvp, setSavingPvp] = useState(false);
+
   const [loading, setLoading] = useState(false);
 
   // Coding handles are read-only here — they can only be set/changed by passing
@@ -38,8 +42,26 @@ export default function SettingsModal({ onClose, onVerify }: Props) {
     if (userProfile) {
       setName(String(userProfile.name || ""));
       setAtcoderHandle(String(userProfile.atcoder_handle || ""));
+      const pv = String((userProfile as any).pvp_invites || "level");
+      setPvpInvites(pv === "anyone" || pv === "nobody" ? pv : "level");
     }
   }, [userProfile]);
+
+  const savePvpInvites = async (value: "level" | "anyone" | "nobody") => {
+    const prev = pvpInvites;
+    setPvpInvites(value); setSavingPvp(true);
+    try {
+      const { error } = await supabase.from("students").update({ pvp_invites: value }).eq("id", userProfile?.id);
+      if (error) throw error;
+      showSuccess("Invite privacy updated.");
+      refreshUserData();
+    } catch (err: any) {
+      setPvpInvites(prev);
+      showError(err.message || "Failed to update invite privacy");
+    } finally {
+      setSavingPvp(false);
+    }
+  };
 
   const handleSaveProfile = async () => {
     setLoading(true);
@@ -307,6 +329,28 @@ export default function SettingsModal({ onClose, onVerify }: Props) {
                       <p className="text-[10px] text-onyx/50 mt-1">Password must be at least 6 characters long.</p>
                     </div>
                   </div>
+
+                  {isStudent && (
+                    <div className="space-y-3 pt-6 border-t border-onyx/10">
+                      <div>
+                        <label className="block text-[11px] font-bold text-onyx/50 uppercase tracking-wider">PvP Arena — who can invite you</label>
+                        <p className="text-[11px] text-onyx/50 mt-1">Control who may invite you to a Codeforces match.</p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {([
+                          { v: "level", t: "My level", d: "Same-level only" },
+                          { v: "anyone", t: "Anyone", d: "Any member" },
+                          { v: "nobody", t: "Nobody", d: "No invites" },
+                        ] as const).map((o) => (
+                          <button key={o.v} disabled={savingPvp} onClick={() => savePvpInvites(o.v)}
+                            className={`p-3 rounded-xl border text-left transition-all disabled:opacity-60 ${pvpInvites === o.v ? "border-[#0071BC] bg-[#0071BC]/[0.06] ring-1 ring-[#0071BC]/30" : "border-onyx/12 hover:border-onyx/25"}`}>
+                            <div className={`text-[13px] font-bold ${pvpInvites === o.v ? "text-[#0071BC]" : "text-onyx"}`}>{o.t}</div>
+                            <div className="text-[10px] text-onyx/50 mt-0.5 leading-tight">{o.d}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <button onClick={handleSaveSecurity} disabled={loading} className="mt-8 px-6 py-2.5 bg-[#0071BC] text-white text-[13px] font-bold rounded-xl hover:bg-[#2E3192] transition-colors disabled:opacity-50">
                     {loading ? "Saving..." : "Save Security"}

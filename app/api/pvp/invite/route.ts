@@ -26,12 +26,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `That exceeds the ${match.max_players}-player limit.` }, { status: 400 });
     if (toAdd.length === 0) return NextResponse.json({ ok: true });
 
-    // Only invite real students.
-    const { data: valid } = await db.from("students").select("id, name").in("id", toAdd);
-    const validIds = (valid || []).map((s) => s.id);
-    if (validIds.length === 0) return NextResponse.json({ error: "No valid players." }, { status: 400 });
-
-    const { data: host } = await db.from("students").select("name").eq("id", uid).single();
+    // Only invite real students who allow being invited by this host (privacy).
+    const { data: host } = await db.from("students").select("name, level").eq("id", uid).single();
+    const hostLevel = host?.level ?? null;
+    const { data: valid } = await db.from("students").select("id, name, level, pvp_invites").in("id", toAdd);
+    const validIds = (valid || [])
+      .filter((s) => {
+        const p = (s as { pvp_invites?: string }).pvp_invites || "level";
+        if (p === "nobody") return false;
+        if (p === "anyone") return true;
+        return !!hostLevel && s.level === hostLevel;
+      })
+      .map((s) => s.id);
+    if (validIds.length === 0) return NextResponse.json({ error: "Those players can't be invited (their privacy settings)." }, { status: 403 });
     await db.from("pvp_participants").insert(validIds.map((id) => ({ match_id: matchId, student_id: id, status: "invited" })));
     await db.from("notifications").insert(validIds.map((id) => ({
       user_id: id, type: "pvp_invite",
