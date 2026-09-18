@@ -17,6 +17,7 @@ import LearnHub from "./LearnHub";
 import DriveUI from "./DriveUI";
 import ProfilePage from "./ProfilePage";
 import SpotlightTour, { TourStep } from "./SpotlightTour";
+import Celebration from "./Celebration";
 import BadgeMedal from "./BadgeMedal";
 import BadgeCelebration from "./BadgeCelebration";
 // ─── Types ───────────────────────────────────────────────
@@ -70,6 +71,9 @@ export default function StudentDashboard() {
   const [showSettings, setShowSettings] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileView, setProfileView] = useState<"profile" | "badges">("profile");
+  // Rings render "empty" for the first paint, then animate to their value (draw-on).
+  const [ringsDrawn, setRingsDrawn] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setRingsDrawn(true)); return () => cancelAnimationFrame(r); }, []);
   const [showPreferences, setShowPreferences] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [calendarTasks, setCalendarTasks] = useState<Task[]>([]);
@@ -534,6 +538,26 @@ export default function StudentDashboard() {
   ];
   const tierIdx = cfRating > 0 ? CF_TIERS.reduce((acc, tr, i) => (cfRating >= tr.min ? i : acc), 0) : -1;
   const tier = tierIdx >= 0 ? CF_TIERS[tierIdx] : null;
+
+  // Celebrate real progress: fire confetti when the streak, rank tier, or badge
+  // count goes UP versus what we last saw for this student (stored per-device).
+  useEffect(() => {
+    if (!membershipLoaded || !userProfile?.id) return;
+    const me = String(userProfile.id);
+    const myBadges = earnedBadges.filter((b) => b.student_id === me).length;
+    const snap = { streak: currentStreak, tier: tierIdx, badges: myBadges };
+    const key = `cpc_ms_${me}`;
+    try {
+      const prevRaw = localStorage.getItem(key);
+      if (prevRaw) {
+        const prev = JSON.parse(prevRaw);
+        if (snap.streak > prev.streak || snap.tier > prev.tier || snap.badges > prev.badges) {
+          window.dispatchEvent(new CustomEvent("cpc:celebrate"));
+        }
+      }
+      localStorage.setItem(key, JSON.stringify(snap));
+    } catch { /* localStorage blocked — skip */ }
+  }, [membershipLoaded, userProfile?.id, currentStreak, tierIdx, earnedBadges]);
   const nextTier = tierIdx >= 0 && tierIdx < CF_TIERS.length - 1 ? CF_TIERS[tierIdx + 1] : null;
   const tierProgress = tier && nextTier
     ? Math.min(1, Math.max(0, (cfRating - tier.min) / (nextTier.min - tier.min)))
@@ -944,7 +968,7 @@ export default function StudentDashboard() {
           <div className="w-10 h-10 rounded-full border-4 border-[#0071BC]/20 border-t-[#0071BC] animate-spin" />
         </div>
       ) : (
-        <>
+        <div key={activeTab} className="tab-fade h-full">
         {/* ════════════════════ CALENDAR TAB ════════════════════ */}
         {activeTab === "calendar" && (
           <div className="h-full w-full flex flex-col">
@@ -1049,9 +1073,9 @@ export default function StudentDashboard() {
                   <svg width="84" height="84" viewBox="0 0 84 84" className="shrink-0" role="img" aria-label={`Rating ${cfRating || "unrated"}`}>
                     <circle cx="42" cy="42" r="34" fill="none" stroke={ringTrack} strokeWidth="8" />
                     <circle cx="42" cy="42" r="34" fill="none" stroke={tier ? tier.color : "#6B7280"} strokeWidth="8" strokeLinecap="round"
-                      strokeDasharray="213.6" strokeDashoffset={213.6 * (1 - tierProgress)} transform="rotate(-90 42 42)"
-                      style={{ transition: "stroke-dashoffset 1s ease-out" }} />
-                    <text x="42" y="40" textAnchor="middle" fill={ringText} fontSize="18" fontWeight="800" fontFamily="inherit">{cfRating > 0 ? cfRating : "—"}</text>
+                      strokeDasharray="213.6" strokeDashoffset={213.6 * (1 - (ringsDrawn ? tierProgress : 0))} transform="rotate(-90 42 42)"
+                      style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(0.22,1,0.36,1)" }} />
+                    <text x="42" y="40" textAnchor="middle" fill={ringText} fontSize="18" fontWeight="800" fontFamily="inherit">{cfRating > 0 ? <AnimatedCounter value={cfRating} /> : "—"}</text>
                     <text x="42" y="55" textAnchor="middle" fill={ringSub} fontSize="9" fontFamily="inherit">rating</text>
                   </svg>
                   <div>
@@ -1082,7 +1106,7 @@ export default function StudentDashboard() {
             <div data-tour="quick-tiles" className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
               {/* Rank */}
               <div className={`${t.card} rounded-2xl p-5 flex items-center gap-4`}>
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[15px] font-black shrink-0 shadow-md shadow-[#0071BC]/25">#{myRank}</div>
+                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[15px] font-black shrink-0 shadow-md shadow-[#0071BC]/25">#{typeof myRank === "number" ? <AnimatedCounter value={myRank} /> : myRank}</div>
                 <div className="min-w-0">
                   <div className={`text-[11px] ${t.textMuted}`}>Your rank</div>
                   <div className={`text-[15px] font-bold ${t.text} leading-tight`}>
@@ -1129,12 +1153,12 @@ export default function StudentDashboard() {
               <div className={`${t.card} rounded-2xl p-5 flex items-center gap-4`}>
                 <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0">
                   <circle cx="24" cy="24" r="19" fill="none" stroke={ringTrack} strokeWidth="6" />
-                  <circle cx="24" cy="24" r="19" fill="none" stroke="#39B54A" strokeWidth="6" strokeLinecap="round" strokeDasharray="119.4" strokeDashoffset={119.4 * (1 - (totalProblems > 0 ? Math.min(1, totalSolved / totalProblems) : 0))} transform="rotate(-90 24 24)" style={{ transition: "stroke-dashoffset 1s ease-out" }} />
+                  <circle cx="24" cy="24" r="19" fill="none" stroke="#39B54A" strokeWidth="6" strokeLinecap="round" strokeDasharray="119.4" strokeDashoffset={119.4 * (1 - (ringsDrawn && totalProblems > 0 ? Math.min(1, totalSolved / totalProblems) : 0))} transform="rotate(-90 24 24)" style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(0.22,1,0.36,1)" }} />
                   <text x="24" y="28" textAnchor="middle" fill={ringText} fontSize="11" fontWeight="800" fontFamily="inherit">{totalProblems > 0 ? Math.min(100, Math.round((totalSolved / totalProblems) * 100)) : 0}%</text>
                 </svg>
                 <div className="min-w-0">
                   <div className={`text-[11px] ${t.textMuted}`}>Season progress</div>
-                  <div className={`text-[15px] font-bold ${t.text} leading-tight`}>{totalSolved} <span className={`text-[12px] font-medium ${t.textFaint}`}>/ {totalProblems} problems</span></div>
+                  <div className={`text-[15px] font-bold ${t.text} leading-tight`}><AnimatedCounter value={totalSolved} /> <span className={`text-[12px] font-medium ${t.textFaint}`}>/ {totalProblems} problems</span></div>
                   <div className={`text-[11px] ${t.textFaint} mt-0.5`}>{sheetsCompleted}/{sheets.length} sheets done</div>
                 </div>
               </div>
@@ -1620,7 +1644,7 @@ export default function StudentDashboard() {
             )}
           </div>
         )}
-        </>
+        </div>
       )}
 
       </main>
@@ -1678,6 +1702,7 @@ export default function StudentDashboard() {
 
       {/* ═══ Spotlight intro tour (first login; re-open from the avatar menu) ═══ */}
       <SpotlightTour open={introOpen} steps={tourSteps} onClose={finishIntro} />
+      <Celebration />
 
       {/* Celebration when a new badge is earned */}
       <BadgeCelebration

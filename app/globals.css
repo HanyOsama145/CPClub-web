@@ -206,6 +206,18 @@ html, body {
 
 /* Notification badge */
 @keyframes badgeBounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+
+/* Tab switch: opacity-only fade. No transform, so it never becomes a containing
+   block that would clip a fixed overlay (e.g. the PvP result card) to its box. */
+.tab-fade { animation: fadeIn 0.32s ease-out both; }
+
+/* Rating line draw-on (RatingGraph.tsx) — pathLength normalised to 1 */
+@keyframes rgDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.rg-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: rgDraw 1.15s cubic-bezier(0.22,1,0.36,1) forwards; }
+
+/* Confetti (Celebration.tsx) */
+@keyframes confettiFall { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(700deg); opacity: 0.85; } }
+.confetti-piece { position: absolute; top: 0; border-radius: 2px; animation: confettiFall linear forwards; will-change: transform, opacity; }
 .badge-bounce { animation: badgeBounce 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* Dashboard scrollbar — hidden (content still scrolls) */

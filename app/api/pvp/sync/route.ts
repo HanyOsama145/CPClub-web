@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { callerId, service, scoreHandle, WIN_POINTS, type PvpProblem } from "@/lib/pvpServer";
+import { callerId, service, scoreHandle, type PvpProblem } from "@/lib/pvpServer";
 
 const THROTTLE_MS = 7000; // don't hit CF more than ~once/7s no matter how many clients poll
 
@@ -85,15 +85,20 @@ export async function POST(request: Request) {
       const winner = ranked[0];
       await db.from("pvp_matches").update({ status: "finished", winner_id: winner?.student_id || null }).eq("id", matchId);
 
-      // Award: everyone +1 played; winner +1 win +points (only if they solved ≥1).
-      for (const r of ranked) {
+      // Award: everyone +1 played. Points by placement (only if you solved ≥1):
+      //   1st +25 · 2nd +12 · 3rd +6 · anyone else who solved ≥1 → +3.
+      // A "win" (and its badges) still belongs to 1st place only.
+      for (let i = 0; i < ranked.length; i++) {
+        const r = ranked[i];
+        const place = i + 1;
         const { data: s } = await db.from("students").select("pvp_points, pvp_wins, pvp_played").eq("id", r.student_id).single();
         const isWinner = r.student_id === winner?.student_id && winner.solved_count > 0;
+        const pts = r.solved_count > 0 ? (place === 1 ? 25 : place === 2 ? 12 : place === 3 ? 6 : 3) : 0;
         const newWins = (s?.pvp_wins || 0) + (isWinner ? 1 : 0);
         await db.from("students").update({
           pvp_played: (s?.pvp_played || 0) + 1,
           pvp_wins: newWins,
-          pvp_points: (s?.pvp_points || 0) + (isWinner ? WIN_POINTS : 0),
+          pvp_points: (s?.pvp_points || 0) + pts,
         }).eq("id", r.student_id);
 
         // Unlock duelist badges by win count (bronze/silver/gold).

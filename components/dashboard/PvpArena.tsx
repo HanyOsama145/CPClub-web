@@ -61,8 +61,14 @@ export default function PvpArena() {
   const clockOffset = useRef(0);
 
   const [feed, setFeed] = useState<{ live: FeedMatch[]; recent: FeedMatch[] }>({ live: [], recent: [] });
-  const [finish, setFinish] = useState<{ won: boolean; place: number; solved: number; players: number } | null>(null);
+  const [finish, setFinish] = useState<{ won: boolean; place: number; points: number; solved: number; players: number } | null>(null);
   const prevPhase = useRef<string>("none");
+  const shownFor = useRef<string | null>(null); // match id we've already opened the result for
+  // Remember which finished matches the player has already acknowledged, so the
+  // result screen shows once (even on reload) and then steps aside.
+  const seenKey = (id: string) => `cpc_pvp_seen_${id}`;
+  const isSeen = (id: string) => { try { return localStorage.getItem(seenKey(id)) === "1"; } catch { return false; } };
+  const markSeen = (id: string) => { try { localStorage.setItem(seenKey(id), "1"); } catch { /* ignore */ } };
 
   const cfVerified = !!(userProfile as any)?.cf_verified_at;
   const stats = {
@@ -94,7 +100,7 @@ export default function PvpArena() {
     // can't peek during the countdown; problems arrive via the sync route once live.
     const { data: matches } = await supabase.from("pvp_matches")
       .select("id, host_id, status, rating_min, rating_max, num_problems, max_players, duration_min, starts_at, ends_at, winner_id, created_at")
-      .in("id", ids).in("status", ["lobby", "running"]).order("created_at", { ascending: false });
+      .in("id", ids).in("status", ["lobby", "running", "finished"]).order("created_at", { ascending: false });
     const rows = (matches || []) as MatchRow[];
 
     // Pending invites = lobby matches where my row is still 'invited' and I'm not the host.
@@ -102,10 +108,14 @@ export default function PvpArena() {
     const inv = rows.filter((r) => r.status === "lobby" && invitedIn.has(r.id) && r.host_id !== me).map((r) => ({ matchId: r.id, host: r.host_id }));
     setInvites(inv);
 
-    // Active match = one I've joined (or am hosting), most recent.
+    // Active match = a joined lobby/running one, else a recently-finished one the
+    // player hasn't dismissed yet (so they still see the result screen on reload).
     const joinedIn = new Set((myParts || []).filter((p) => p.status === "joined").map((p) => p.match_id));
-    const active = rows.find((r) => joinedIn.has(r.id)) || null;
-    setMatch(active);
+    const live = rows.find((r) => joinedIn.has(r.id) && (r.status === "lobby" || r.status === "running")) || null;
+    const recentFinished = live ? null : rows.find((r) =>
+      joinedIn.has(r.id) && r.status === "finished" && !isSeen(r.id) &&
+      (!r.ends_at || Date.now() - new Date(r.ends_at).getTime() < 30 * 60 * 1000)) || null;
+    setMatch(live || recentFinished);
   }, [me]);
 
   // Pull standings (and student info) from the sync route — it also advances the
@@ -175,29 +185,39 @@ export default function PvpArena() {
     : now < startMs ? "countdown"
     : now < endMs ? "running" : "ending";
 
+  // The instant the clock goes live, the problems must appear for EVERYONE at
+  // once — so nobody loses time waiting for the next 12s poll. Poll fast (1.2s)
+  // until the problems have actually arrived, then stop.
+  useEffect(() => {
+    if (phase !== "running" || problems.length > 0 || !match) return;
+    pull(match.id);
+    const t = setInterval(() => pull(match.id), 1200);
+    return () => clearInterval(t);
+  }, [phase, problems.length, match?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const sorted = useMemo(() =>
     [...standings].sort((a, b) => (a.place && b.place ? a.place - b.place : b.solved_count - a.solved_count || a.penalty - b.penalty)),
   [standings]);
 
   const isHost = match?.host_id === me;
 
-  // Fire a celebration when the match finishes (once), based on my result.
+  // Show the result screen once the match is finished — whether the player
+  // watched it end live or came back to the page afterwards.
   useEffect(() => {
-    if (phase === "finished" && prevPhase.current !== "finished" && prevPhase.current !== "none") {
-      const joined = sorted.filter((s) => s.status === "joined");
-      const mine = joined.find((s) => s.student_id === me);
-      if (mine) {
-        setFinish({
-          won: mine.place === 1 && mine.solved_count > 0,
-          place: mine.place || joined.findIndex((s) => s.student_id === me) + 1,
-          solved: mine.solved_count,
-          players: joined.length,
-        });
-        loadFeed();
-      }
+    if (phase !== "finished" || !match) { prevPhase.current = phase; return; }
+    const joined = sorted.filter((s) => s.status === "joined");
+    const mine = joined.find((s) => s.student_id === me);
+    if (mine && !isSeen(match.id)) {
+      const place = mine.place || joined.findIndex((s) => s.student_id === me) + 1;
+      const points = mine.solved_count > 0 ? (place === 1 ? 25 : place === 2 ? 12 : place === 3 ? 6 : 3) : 0;
+      // Keep the card in sync with the latest standings (solved count can still be
+      // settling right after the match ends) — but only fetch the feed once.
+      const won = place === 1 && mine.solved_count > 0;
+      setFinish({ won, place, points, solved: mine.solved_count, players: joined.length });
+      if (shownFor.current !== match.id) { shownFor.current = match.id; loadFeed(); }
     }
     prevPhase.current = phase;
-  }, [phase, sorted, me, loadFeed]);
+  }, [phase, sorted, me, match, loadFeed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Actions ──
   const doRespond = async (matchId: string, accept: boolean) => {
@@ -217,7 +237,7 @@ export default function PvpArena() {
   };
   // Rematch: new lobby with the same settings, re-inviting the same opponents.
   const doRematch = async () => {
-    if (!match) return; setBusy(true);
+    if (!match) return; setBusy(true); markSeen(match.id);
     try {
       const opponents = sorted.filter((s) => s.status === "joined" && s.student_id !== me).map((s) => s.student_id);
       const j = await api("create", { rating_min: match.rating_min, rating_max: match.rating_max, num_problems: match.num_problems, max_players: match.max_players, duration_min: match.duration_min });
@@ -230,7 +250,7 @@ export default function PvpArena() {
   // ── UI ──
   return (
     <div className="space-y-6">
-      {finish && <FinishOverlay result={finish} onClose={() => setFinish(null)} />}
+      {finish && <FinishOverlay result={finish} onClose={() => { if (match) markSeen(match.id); setFinish(null); }} />}
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -310,7 +330,7 @@ export default function PvpArena() {
               {phase === "finished" && <span className="text-[13px] font-black text-[#39B54A]">Finished</span>}
               {isHost && phase !== "finished" && <button disabled={busy} onClick={doCancel} className="text-[12px] font-bold text-coral hover:underline">Cancel</button>}
               {isHost && phase === "finished" && <button disabled={busy} onClick={doRematch} className="px-3.5 py-1.5 bg-[#0071BC] text-white text-[12px] font-bold rounded-lg hover:bg-[#2E3192] disabled:opacity-50">↻ Rematch</button>}
-              {!isHost && phase === "finished" && <button onClick={() => { setMatch(null); }} className="text-[12px] font-bold text-onyx/50 hover:text-onyx">Leave</button>}
+              {!isHost && phase === "finished" && <button onClick={() => { if (match) markSeen(match.id); setMatch(null); }} className="text-[12px] font-bold text-onyx/50 hover:text-onyx">Leave</button>}
             </div>
           </div>
 
@@ -365,15 +385,22 @@ export default function PvpArena() {
               {/* Problems */}
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-onyx/50 mb-2">Problems</div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-                  {problems.map((p, i) => (
-                    <a key={i} href={`https://codeforces.com/contest/${p.contestId}/problem/${p.index}`} target="_blank" rel="noopener noreferrer"
-                      className="p-3 rounded-xl bg-onyx/[0.03] border border-onyx/10 hover:border-[#0071BC]/40 hover:bg-[#0071BC]/[0.04] transition-colors text-center">
-                      <div className="text-[15px] font-black text-onyx">{String.fromCharCode(65 + i)}</div>
-                      <div className="text-[10px] text-onyx/50 mt-0.5">{p.rating}</div>
-                    </a>
-                  ))}
-                </div>
+                {problems.length === 0 ? (
+                  <div className="p-6 rounded-xl bg-onyx/[0.03] border border-onyx/10 text-center text-[12.5px] font-semibold text-onyx/55 flex items-center justify-center gap-2.5">
+                    <span className="w-4 h-4 rounded-full border-2 border-[#0071BC]/25 border-t-[#0071BC] animate-spin" />
+                    Loading problems… (they appear for everyone at once)
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                    {problems.map((p, i) => (
+                      <a key={i} href={`https://codeforces.com/contest/${p.contestId}/problem/${p.index}`} target="_blank" rel="noopener noreferrer"
+                        className="p-3 rounded-xl bg-onyx/[0.03] border border-onyx/10 hover:border-[#0071BC]/40 hover:bg-[#0071BC]/[0.04] transition-colors text-center">
+                        <div className="text-[15px] font-black text-onyx">{String.fromCharCode(65 + i)}</div>
+                        <div className="text-[10px] text-onyx/50 mt-0.5">{p.rating}</div>
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Standings */}
@@ -502,29 +529,52 @@ function CreatePanel({ api, onCreated, onCancel }: { api: (p: string, b?: Record
 }
 
 // ── Finish celebration overlay ──
-function FinishOverlay({ result, onClose }: { result: { won: boolean; place: number; solved: number; players: number }; onClose: () => void }) {
+function FinishOverlay({ result, onClose }: { result: { won: boolean; place: number; points: number; solved: number; players: number }; onClose: () => void }) {
   const colors = ["#0071BC", "#29ABE2", "#39B54A", "#F7931E", "#F85858", "#161B39"];
-  const pieces = Array.from({ length: result.won ? 90 : 0 });
   const ord = ["1st", "2nd", "3rd"][result.place - 1] || `${result.place}th`;
+  // Generate confetti ONCE — otherwise it reshuffles on every parent re-render (the 1s timer).
+  const pieces = useMemo(() => Array.from({ length: result.won ? 90 : 0 }, (_, i) => ({
+    left: Math.random() * 100, w: 8 + Math.random() * 6, h: 10 + Math.random() * 8,
+    color: colors[i % colors.length], dur: 2.2 + Math.random() * 1.8, delay: Math.random() * 0.6,
+  })), [result.won]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <style>{`@keyframes pvpfall{0%{transform:translateY(-30px) rotate(0);opacity:1}100%{transform:translateY(90vh) rotate(720deg);opacity:.9}}
+    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 backdrop-blur-md" onClick={onClose}>
+      <style>{`@keyframes pvpfall{0%{transform:translateY(-30px) rotate(0);opacity:1}90%{opacity:1}100%{transform:translateY(112vh) rotate(720deg);opacity:0}}
       @keyframes pvppop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}`}</style>
-      {pieces.map((_, i) => (
+      {pieces.map((p, i) => (
         <span key={i} style={{
-          position: "fixed", top: -20, left: `${Math.random() * 100}%`,
-          width: 8 + Math.random() * 6, height: 10 + Math.random() * 8, background: colors[i % colors.length],
-          borderRadius: 2, animation: `pvpfall ${2.2 + Math.random() * 1.8}s linear ${Math.random() * 0.6}s forwards`,
+          position: "fixed", top: -20, left: `${p.left}%`,
+          width: p.w, height: p.h, background: p.color,
+          borderRadius: 2, animation: `pvpfall ${p.dur}s linear ${p.delay}s forwards`,
         }} />
       ))}
       <div onClick={(e) => e.stopPropagation()} className="relative bg-white rounded-2xl border border-onyx/10 shadow-2xl shadow-black/25 max-w-sm w-full p-8 text-center" style={{ animation: "pvppop .5s cubic-bezier(.18,1.2,.4,1) both" }}>
-        <div className="text-[64px] leading-none mb-2">{result.won ? "🏆" : result.place <= 3 ? ["🥇", "🥈", "🥉"][result.place - 1] : "🎯"}</div>
+        <div className="flex justify-center mb-3">
+          {result.won ? (
+            <svg viewBox="0 0 24 24" className="w-16 h-16" fill="none" stroke="#F7931E" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" fill="#FEF3E6" />
+              <path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" className="w-16 h-16" fill="none" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"
+              stroke={result.place === 2 ? "#9aa3ad" : result.place === 3 ? "#C98B5A" : "#0071BC"}>
+              <circle cx="12" cy="14" r="6" fill={result.place === 2 ? "#f1f3f7" : result.place === 3 ? "#f6ece2" : "#eef6fc"} />
+              <path d="M8.5 8.5 6 3h4l1.5 3M15.5 8.5 18 3h-4l-1.5 3" />
+              <text x="12" y="17" textAnchor="middle" fontSize="7" fontWeight="900" fill="currentColor" stroke="none">{result.place}</text>
+            </svg>
+          )}
+        </div>
         <h2 className="text-[26px] font-black tracking-tight text-onyx">{result.won ? "Victory!" : `${ord} place`}</h2>
         <p className="text-[13px] text-onyx/60 mt-1">
           {result.won
-            ? `You won the duel with ${result.solved} solved. +25 PvP points!`
+            ? `You won with ${result.solved} solved!`
             : `You solved ${result.solved} — finished ${ord} of ${result.players}.`}
         </p>
+        {result.points > 0 && (
+          <div className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#39B54A]/12 border border-[#39B54A]/25 text-[13px] font-black text-[#2f9d40]">
+            +{result.points} PvP points
+          </div>
+        )}
         <button onClick={onClose} className="mt-6 px-8 py-2.5 bg-[#0071BC] text-white text-[13px] font-bold rounded-xl hover:bg-[#2E3192]">
           {result.won ? "Nice!" : "Rematch soon"}
         </button>
@@ -535,6 +585,7 @@ function FinishOverlay({ result, onClose }: { result: { won: boolean; place: num
 
 // ── Club-wide duels feed (live now + recent results) ──
 function DuelsFeed({ feed, now }: { feed: { live: FeedMatch[]; recent: FeedMatch[] }; now: number }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   const Avatar = ({ p }: { p: FeedPlayer }) => (
     <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden ring-2 ring-white -ml-1.5 first:ml-0">
       {p.photo_url ? <img src={p.photo_url} alt="" className="w-full h-full object-cover" /> : (p.name || "P").charAt(0).toUpperCase()}
@@ -575,16 +626,38 @@ function DuelsFeed({ feed, now }: { feed: { live: FeedMatch[]; recent: FeedMatch
         </div>
         <div className="divide-y divide-onyx/[0.06] max-h-72 overflow-y-auto">
           {feed.recent.length === 0 && <div className="p-5 text-[12px] text-onyx/40 text-center">No finished duels yet.</div>}
-          {feed.recent.map((m) => (
-            <div key={m.id} className="px-5 py-3 flex items-center gap-3">
-              <div className="flex">{m.players.slice(0, 4).map((p) => <Avatar key={p.id} p={p} />)}</div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[12.5px] font-bold text-onyx truncate">{m.players.map((p) => p.name).join(" vs ")}</div>
-                <div className="text-[11px] text-onyx/50">{m.rating_min}–{m.rating_max} · {m.num_problems} problems</div>
+          {feed.recent.map((m) => {
+            const isOpen = openId === m.id;
+            const ranked = [...m.players].sort((a, b) => (a.place ?? 99) - (b.place ?? 99) || b.solved - a.solved);
+            return (
+              <div key={m.id}>
+                <button onClick={() => setOpenId(isOpen ? null : m.id)} className="w-full px-5 py-3 flex items-center gap-3 text-left hover:bg-onyx/[0.02] transition-colors">
+                  <div className="flex">{m.players.slice(0, 4).map((p) => <Avatar key={p.id} p={p} />)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-bold text-onyx truncate">{m.players.map((p) => p.name).join(" vs ")}</div>
+                    <div className="text-[11px] text-onyx/50">{m.rating_min}–{m.rating_max} · {m.num_problems} problems</div>
+                  </div>
+                  {m.winner && <div className="text-[11px] font-bold text-[#39B54A] flex-shrink-0 hidden sm:block">🏆 {m.winner.name}</div>}
+                  <svg className={`w-4 h-4 text-onyx/30 flex-shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                </button>
+                {isOpen && (
+                  <div className="px-5 pb-3 pt-0.5 bg-onyx/[0.015]">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-onyx/40 mb-1.5">Final standings</div>
+                    {ranked.map((p, i) => (
+                      <div key={p.id} className="flex items-center gap-2.5 py-1.5 text-[12.5px]">
+                        <span className={`w-5 text-center font-black ${i === 0 ? "text-[#F7931E]" : "text-onyx/40"}`}>{p.place ?? i + 1}</span>
+                        <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#29ABE2] to-[#0071BC] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden flex-shrink-0">
+                          {p.photo_url ? <img src={p.photo_url} alt="" className="w-full h-full object-cover" /> : (p.name || "P").charAt(0).toUpperCase()}
+                        </span>
+                        <span className="flex-1 truncate font-semibold text-onyx/80">{p.name}</span>
+                        <span className="text-onyx/50 tabular-nums">{p.solved} solved</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              {m.winner && <div className="text-[11px] font-bold text-[#39B54A] flex-shrink-0">🏆 {m.winner.name}</div>}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

@@ -1,10 +1,9 @@
-import crypto from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // ── Server-only helpers for PvP duels (Codeforces judging). ────────────────
-
-const CF_API_KEY = process.env.CODEFORCES_API_KEY?.trim();
-const CF_API_SECRET = process.env.CODEFORCES_API_SECRET?.trim();
+// All Codeforces endpoints used here (problemset.problems, user.status) are
+// PUBLIC — no API key/signature needed. Keeping it keyless removes a whole
+// class of "signature failed" errors.
 
 export function service(): SupabaseClient {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -20,21 +19,23 @@ export async function callerId(request: Request): Promise<string | null> {
   return data.user.id;
 }
 
-function cfAuthUrl(method: string, params: Record<string, string>): string {
-  if (!CF_API_KEY || !CF_API_SECRET) {
-    return `https://codeforces.com/api/${method}?${new URLSearchParams(params).toString()}`;
-  }
-  const time = Math.floor(Date.now() / 1000).toString();
-  const rand = Math.floor(Math.random() * 900000 + 100000).toString();
-  const all: Record<string, string> = { ...params, apiKey: CF_API_KEY, time };
-  const qs = Object.keys(all).sort().map((k) => `${k}=${encodeURIComponent(all[k])}`).join("&");
-  const hash = crypto.createHash("sha512").update(`${rand}/${method}?${qs}#${CF_API_SECRET}`).digest("hex");
-  return `https://codeforces.com/api/${method}?${qs}&apiSig=${rand}${hash}`;
-}
-
+// Call a public CF endpoint, retrying a few times to ride out transient
+// blips / rate-limits. Returns the OK payload, or the last non-OK response.
 async function cf(method: string, params: Record<string, string>): Promise<any> {
-  const res = await fetch(cfAuthUrl(method, params));
-  return res.json();
+  const url = `https://codeforces.com/api/${method}?${new URLSearchParams(params).toString()}`;
+  let last: any = { status: "FAILED", comment: "no response" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      const json = await res.json();
+      if (json?.status === "OK") return json;
+      last = json ?? last;
+    } catch (e) {
+      last = { status: "FAILED", comment: (e as Error).message };
+    }
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+  }
+  return last;
 }
 
 export const pkey = (contestId: number | string, index: string) => `${contestId}${index}`;
@@ -46,7 +47,11 @@ let problemCache: { at: number; problems: PvpProblem[] } | null = null;
 async function allRatedProblems(): Promise<PvpProblem[]> {
   if (problemCache && Date.now() - problemCache.at < 60 * 60 * 1000) return problemCache.problems;
   const data = await cf("problemset.problems", {});
-  if (data.status !== "OK") throw new Error("Could not load Codeforces problemset");
+  if (data.status !== "OK") {
+    // CF is briefly unavailable — serve the last good list rather than fail.
+    if (problemCache) return problemCache.problems;
+    throw new Error("Codeforces is busy right now — please try again in a moment.");
+  }
   const problems: PvpProblem[] = (data.result.problems as any[])
     .filter((p) => typeof p.rating === "number" && typeof p.contestId === "number" && p.index)
     .map((p) => ({ contestId: p.contestId, index: p.index, rating: p.rating, name: p.name }));

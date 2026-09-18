@@ -104,7 +104,7 @@ export default function RatingGraph({ handle }: { handle?: string | null }) {
             );
           })}
           <path d={area} fill="url(#rg-fill)" />
-          <path d={line} fill="none" stroke="#0071BC" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={line} pathLength={1} className="rg-line" fill="none" stroke="#0071BC" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
           {pts.map((p, i) => (
             <circle key={i} cx={x(i)} cy={y(p.r)} r={pts.length > 30 ? 1.6 : 2.6} fill="#fff" stroke="#0071BC" strokeWidth="1.6">
               <title>{p.name}: {p.r}</title>
