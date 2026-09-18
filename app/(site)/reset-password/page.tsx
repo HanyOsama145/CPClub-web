@@ -10,6 +10,7 @@ export default function ResetPasswordPage() {
   const { showSuccess } = useDialog();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
@@ -146,14 +147,22 @@ export default function ResetPasswordPage() {
                         </svg>
                       </div>
                       <input
-                        type="password"
+                        type={showPw ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
                         autoFocus
                         placeholder="Enter new password"
-                        className="w-full pl-11 pr-4 py-3.5 bg-smoke/50 border border-onyx/10 rounded-[6px] text-[15px] text-onyx placeholder-onyx/20 focus:outline-none focus:border-indigo/40 focus:ring-2 focus:ring-indigo/[0.08] focus:bg-white transition-all duration-200"
+                        className="w-full pl-11 pr-11 py-3.5 bg-smoke/50 border border-onyx/10 rounded-[6px] text-[15px] text-onyx placeholder-onyx/20 focus:outline-none focus:border-indigo/40 focus:ring-2 focus:ring-indigo/[0.08] focus:bg-white transition-all duration-200"
                       />
+                      <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"}
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-onyx/30 hover:text-onyx/70 transition-colors">
+                        {showPw ? (
+                          <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 4.2A9.1 9.1 0 0112 4c5 0 9 4.5 9 8a11 11 0 01-2.2 3.4M6.1 6.1A11 11 0 003 12c0 3.5 4 8 9 8 1.4 0 2.7-.3 3.9-.8" /></svg>
+                        ) : (
+                          <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>
+                        )}
+                      </button>
                     </div>
                   </div>
                   
@@ -167,13 +176,21 @@ export default function ResetPasswordPage() {
                         </svg>
                       </div>
                       <input
-                        type="password"
+                        type={showPw ? "text" : "password"}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
                         placeholder="Confirm new password"
-                        className="w-full pl-11 pr-4 py-3.5 bg-smoke/50 border border-onyx/10 rounded-[6px] text-[15px] text-onyx placeholder-onyx/20 focus:outline-none focus:border-indigo/40 focus:ring-2 focus:ring-indigo/[0.08] focus:bg-white transition-all duration-200"
+                        className="w-full pl-11 pr-11 py-3.5 bg-smoke/50 border border-onyx/10 rounded-[6px] text-[15px] text-onyx placeholder-onyx/20 focus:outline-none focus:border-indigo/40 focus:ring-2 focus:ring-indigo/[0.08] focus:bg-white transition-all duration-200"
                       />
+                      <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"}
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-onyx/30 hover:text-onyx/70 transition-colors">
+                        {showPw ? (
+                          <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 4.2A9.1 9.1 0 0112 4c5 0 9 4.5 9 8a11 11 0 01-2.2 3.4M6.1 6.1A11 11 0 003 12c0 3.5 4 8 9 8 1.4 0 2.7-.3 3.9-.8" /></svg>
+                        ) : (
+                          <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>
+                        )}
+                      </button>
                     </div>
                   </div>
 
