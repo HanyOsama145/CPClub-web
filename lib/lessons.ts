@@ -28,19 +28,21 @@ export interface GraphNode { label: string; x: number; y: number; state: "idle" 
 export interface GraphEdge { a: number; b: number; w?: number; state: "idle" | "active" | "done"; directed?: boolean; }
 // Some lessons let the student feed their own numbers and watch it run.
 export interface InputSpec {
-  label: string;                // prompt for the array field
-  def: number[];                // default array
+  label: string;                // prompt for the field
+  def?: number[];               // default array (numbers mode)
   max?: number;                 // soft cap on how many numbers (layout)
   target?: number;              // if set, a second "target" field appears (search lessons)
   targetLabel?: string;
+  text?: string;                // if set => TEXT input mode; this is the default string
+  maxLen?: number;              // char cap for text mode
 }
 export interface Lesson {
   title: string; lang: string;
-  kind: "bars" | "cells" | "grid" | "tree" | "graph";
+  kind: "bars" | "cells" | "grid" | "tree" | "graph" | "stack";
   code: string[];
   use?: string;                               // "Used for:" — where this shows up in real problems
   input?: InputSpec;                          // present => player shows an input box
-  build: (a?: number[], t?: number) => Frame[];
+  build: (a?: number[], t?: number, s?: string) => Frame[];
 }
 
 // Topics per level — a student only ever sees their own level's list.
@@ -53,19 +55,30 @@ export const LEVEL_TOPICS: Record<string, string[]> = {
 const range = (a: number, b: number) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a + k);
 
 /* ─────────────────────────── IO / Data Types ─────────────────────────── */
-function ioSum(): Frame[] {
+function ioSum(a: number[] = [7, 5]): Frame[] {
+  const x = a[0] ?? 7, y = a[1] ?? x;
   return [
     { line: 0, note: "Declare two integer variables to hold the input.", vars: [["a", "?"], ["b", "?"]], out: [] },
-    { line: 1, note: "Read two numbers from input: a = 7, b = 5.", vars: [["a", 7], ["b", 5]], out: [] },
-    { line: 2, note: "Compute and print their sum. cout sends it to output.", vars: [["a", 7], ["b", 5]], out: ["12"] },
+    { line: 1, note: `Read two numbers from input: a = ${x}, b = ${y}.`, vars: [["a", x], ["b", y]], out: [] },
+    { line: 2, note: "Compute and print their sum. cout sends it to output.", vars: [["a", x], ["b", y]], out: [String(x + y)] },
   ];
 }
 function ioTypes(): Frame[] {
   return [
-    { line: 0, note: "An int holds whole numbers (no decimals).", vars: [["age", 19]], out: [] },
-    { line: 1, note: "A double holds decimals.", vars: [["age", 19], ["gpa", 3.7]], out: [] },
-    { line: 2, note: "A char holds one character.", vars: [["age", 19], ["gpa", 3.7], ["grade", "'A'"]], out: [] },
-    { line: 3, note: "Print them all — each type prints in its own way.", vars: [["age", 19], ["gpa", 3.7], ["grade", "'A'"]], out: ["19 3.7 A"] },
+    { line: 0, note: "An int holds whole numbers (±2.1 billion).", vars: [["age", 19]], out: [] },
+    { line: 1, note: "A long long holds MUCH bigger whole numbers (±9 quintillion).", vars: [["age", 19], ["big", 5000000000]], out: [] },
+    { line: 2, note: "A double holds decimals.", vars: [["gpa", 3.7]], out: [] },
+    { line: 3, note: "A char holds one character; a bool holds true/false.", vars: [["grade", "'A'"], ["passed", "true"]], out: [] },
+    { line: 4, note: "Print them all — each type prints in its own way.", vars: [["age", 19], ["gpa", 3.7], ["grade", "'A'"]], out: ["19 3.7 A"] },
+  ];
+}
+// variable declaration, assignment and reassignment
+function variablesAssign(): Frame[] {
+  return [
+    { line: 0, note: "Declare a and give it 5. A variable is a labelled box in memory.", vars: [["a", 5], ["b", "?"]], out: [] },
+    { line: 1, note: "Declare b and give it 10.", vars: [["a", 5], ["b", 10]], out: [] },
+    { line: 2, note: "Reassign: a = b copies b's value into a. Now a is 10 too.", vars: [["a", 10], ["b", 10]], out: [] },
+    { line: 3, note: "Print a — it changed from 5 to 10.", vars: [["a", 10], ["b", 10]], out: ["10"] },
   ];
 }
 
@@ -81,17 +94,31 @@ function arraySum(a: number[] = [4, 2, 7, 1, 5]): Frame[] {
   f.push({ arr: a, done: range(0, n), line: 3, note: `Loop ends — total of every element is ${sum}.`, vars: [["sum", sum]] });
   return f;
 }
-function countdown(): Frame[] {
+function countdown(a: number[] = [5]): Frame[] {
+  const start = Math.max(1, Math.min(12, a[0] ?? 5));
   const f: Frame[] = []; const out: string[] = [];
-  f.push({ line: 0, note: "Start i at 5 and loop while i >= 1, decreasing each time.", vars: [["i", 5]], out: [] });
-  for (let i = 5; i >= 1; i--) { out.push(String(i)); f.push({ line: 1, note: `Print i = ${i}, then i-- makes it ${i - 1}.`, vars: [["i", i]], out: [...out] }); }
+  f.push({ line: 0, note: `Start i at ${start} and loop while i >= 1, decreasing each time.`, vars: [["i", start]], out: [] });
+  for (let i = start; i >= 1; i--) { out.push(String(i)); f.push({ line: 1, note: `Print i = ${i}, then i-- makes it ${i - 1}.`, vars: [["i", i]], out: [...out] }); }
   f.push({ line: 2, note: "i hit 0, the condition fails, the loop stops.", vars: [["i", 0]], out: [...out, "Go!"] });
+  return f;
+}
+// do-while: the body always runs at least once
+function doWhile(a: number[] = [5]): Frame[] {
+  const start = a[0] ?? 5;
+  const f: Frame[] = []; const out: string[] = []; let i = start;
+  f.push({ line: 0, note: `i starts at ${i}. A do-while runs the body FIRST, then checks.`, vars: [["i", i]], out: [] });
+  out.push(String(i));
+  f.push({ line: 1, note: `Do the body once no matter what → print ${i}.`, vars: [["i", i]], out: [...out] });
+  i++;
+  f.push({ line: 3, note: `Now check: i < 3?  ${i} < 3 is ${i < 3 ? "true" : "false"}.`, vars: [["i", i]], out: [...out] });
+  while (i < 3) { out.push(String(i)); f.push({ line: 1, note: `Condition held → print ${i}.`, vars: [["i", i]], out: [...out] }); i++; f.push({ line: 3, note: `Check again: i < 3?  ${i < 3 ? "true" : "false"}.`, vars: [["i", i]], out: [...out] }); }
+  f.push({ line: 4, note: `Loop ends. Note it printed even though ${start} < 3 was false — that's the do-while difference.`, vars: [["i", i]], out: [...out] });
   return f;
 }
 
 /* ─────────────────────────── Arrays ─────────────────────────── */
-function arrayInput(): Frame[] {
-  const input = [4, 7, 2, 9], n = input.length, f: Frame[] = [];
+function arrayInput(a: number[] = [4, 7, 2, 9]): Frame[] {
+  const input = a, n = input.length, f: Frame[] = [];
   const cells: (number | string)[] = Array(n).fill("·");
   f.push({ arr: [...cells], line: 0, note: "Declare an array of n empty slots.", vars: [["n", n]] });
   for (let i = 0; i < n; i++) {
@@ -102,8 +129,8 @@ function arrayInput(): Frame[] {
   f.push({ arr: [...cells], done: range(0, n), line: 3, note: "Every slot is filled from the input.", vars: [["n", n]] });
   return f;
 }
-function arrayOutput(): Frame[] {
-  const a = [4, 7, 2, 9], n = a.length, f: Frame[] = []; const out: string[] = [];
+function arrayOutput(a: number[] = [4, 7, 2, 9]): Frame[] {
+  const n = a.length, f: Frame[] = []; const out: string[] = [];
   f.push({ arr: a, line: 0, note: "We have a filled array — let's print every element.", vars: [["n", n]], out: [] });
   for (let i = 0; i < n; i++) { out.push(String(a[i])); f.push({ arr: a, cmp: [i], ptr: [["i", i]], line: 1, note: `Print a[${i}] = ${a[i]} to output.`, vars: [["i", i]], out: [out.join(" ")] }); }
   f.push({ arr: a, done: range(0, n), line: 2, note: "Loop done — the whole array is printed.", out: [a.join(" ")] });
@@ -122,21 +149,22 @@ function findMax(a: number[] = [3, 8, 2, 9, 5]): Frame[] {
 }
 
 /* ─────────────────────────── Functions ─────────────────────────── */
-function functionReturn(): Frame[] {
+function functionReturn(a: number[] = [5]): Frame[] {
+  const n = a[0] ?? 5, sq = n * n;
   return [
-    { line: 3, note: "main() calls square(5) — jump into the function.", vars: [["x", 5]], out: [] },
-    { line: 0, note: "Inside square: parameter n = 5.", vars: [["n", 5]], out: [] },
-    { line: 1, note: "Compute n*n = 25 and return it back to the caller.", vars: [["n", 5]], out: [] },
-    { line: 3, note: "Back in main: the returned 25 lands in the result.", vars: [["x", 5], ["result", 25]], out: [] },
-    { line: 4, note: "Print the result.", vars: [["result", 25]], out: ["25"] },
+    { line: 3, note: `main() calls square(${n}) — jump into the function.`, vars: [["x", n]], out: [] },
+    { line: 0, note: `Inside square: parameter n = ${n}.`, vars: [["n", n]], out: [] },
+    { line: 1, note: `Compute n*n = ${sq} and return it back to the caller.`, vars: [["n", n]], out: [] },
+    { line: 3, note: `Back in main: the returned ${sq} lands in the result.`, vars: [["x", n], ["result", sq]], out: [] },
+    { line: 4, note: "Print the result.", vars: [["result", sq]], out: [String(sq)] },
   ];
 }
 
 /* ─────────────────────────── STL ─────────────────────────── */
-function vectorPush(): Frame[] {
+function vectorPush(a: number[] = [5, 8, 3]): Frame[] {
   const f: Frame[] = []; const v: number[] = [];
   f.push({ arr: [], line: 0, note: "A vector starts empty and grows on demand.", vars: [["size", 0]] });
-  for (const x of [5, 8, 3]) { v.push(x); f.push({ arr: [...v], done: range(0, v.length), best: v.length - 1, line: 1, note: `push_back(${x}) → appended at the end.`, vars: [["size", v.length]] }); }
+  for (const x of a) { v.push(x); f.push({ arr: [...v], done: range(0, v.length), best: v.length - 1, line: 1, note: `push_back(${x}) → appended at the end.`, vars: [["size", v.length]] }); }
   const last = v.pop()!;
   f.push({ arr: [...v], done: range(0, v.length), line: 2, note: `pop_back() removes the last element (${last}).`, vars: [["size", v.length]] });
   f.push({ arr: [...v], best: v.length - 1, line: 3, note: `back() = ${v[v.length - 1]}, the last element (front() would give ${v[0]}).`, vars: [["size", v.length]] });
@@ -151,15 +179,15 @@ function stlSort(): Frame[] {
   f.push({ arr: s, done: range(0, s.length), line: 1, note: "…done. That's the power of the STL." });
   return f;
 }
-function stlSet(): Frame[] {
+function stlSet(a: number[] = [4, 2, 4, 7]): Frame[] {
   const f: Frame[] = []; let seen: number[] = [];
   f.push({ arr: [], line: 0, note: "A set stores unique values, always sorted.", vars: [["size", 0]] });
-  for (const x of [4, 2, 4, 7]) {
+  for (const x of a) {
     const dup = seen.includes(x);
-    if (!dup) seen.push(x); seen.sort((a, b) => a - b);
+    if (!dup) seen.push(x); seen.sort((p, q) => p - q);
     f.push({ arr: [...seen], done: range(0, seen.length), best: dup ? -1 : seen.indexOf(x), line: 1, note: dup ? `insert(${x}) — already in the set, ignored (no duplicates).` : `insert(${x}) — added and kept sorted.`, vars: [["size", seen.length]] });
   }
-  const target = 2;
+  const target = seen[0] ?? 0;
   f.push({ arr: [...seen], cmp: [seen.indexOf(target)], line: 3, note: `count(${target}) = 1 → it's in the set. (find() returns an iterator to it.)`, vars: [["size", seen.length]] });
   seen = seen.filter((v) => v !== target);
   f.push({ arr: [...seen], done: range(0, seen.length), line: 2, note: `erase(${target}) removes it. All set operations are O(log n).`, vars: [["size", seen.length]] });
@@ -185,40 +213,50 @@ function bubbleSort(input: number[] = [5, 2, 8, 1, 9, 3, 7]): Frame[] {
 }
 
 /* ─────────────────────────── Operators (extra) ─────────────────────────── */
-function arithmeticOps(): Frame[] {
+function arithmeticOps(inp: number[] = [7, 3]): Frame[] {
+  const a = inp[0] ?? 7, b = (inp[1] ?? 3) || 1;
   return [
-    { line: 0, note: "Two integers to play with.", vars: [["a", 7], ["b", 3]], out: [] },
-    { line: 1, note: "a + b = 10 — plain addition.", vars: [["a", 7], ["b", 3]], out: ["10"] },
-    { line: 2, note: "a / b = 2 — integer division throws away the .33.", vars: [["a", 7], ["b", 3]], out: ["10", "2"] },
-    { line: 3, note: "a % b = 1 — the remainder of 7 ÷ 3. Super useful for even/odd & wrap-around.", vars: [["a", 7], ["b", 3]], out: ["10", "2", "1"] },
+    { line: 0, note: "Two integers to play with.", vars: [["a", a], ["b", b]], out: [] },
+    { line: 1, note: `a + b = ${a + b} — plain addition.`, vars: [["a", a], ["b", b]], out: [String(a + b)] },
+    { line: 2, note: `a / b = ${Math.trunc(a / b)} — integer division throws away the fraction.`, vars: [["a", a], ["b", b]], out: [String(a + b), String(Math.trunc(a / b))] },
+    { line: 3, note: `a % b = ${a % b} — the remainder of ${a} ÷ ${b}. Great for even/odd & wrap-around.`, vars: [["a", a], ["b", b]], out: [String(a + b), String(Math.trunc(a / b)), String(a % b)] },
   ];
 }
-function signOfNumber(): Frame[] {
-  const n = -4;
+function signOfNumber(inp: number[] = [-4]): Frame[] {
+  const n = inp[0] ?? -4;
+  if (n > 0) return [
+    { line: 0, note: `Check: is n > 0?  ${n} > 0 is true.`, vars: [["n", n]], out: [] },
+    { line: 1, note: "First branch runs — the rest of the chain is skipped.", vars: [["n", n]], out: ["Positive"] },
+  ];
+  if (n < 0) return [
+    { line: 0, note: `Check: is n > 0?  ${n} > 0 is false.`, vars: [["n", n]], out: [] },
+    { line: 2, note: `else-if: is n < 0?  ${n} < 0 is true.`, vars: [["n", n]], out: [] },
+    { line: 3, note: "This branch runs — the rest is skipped.", vars: [["n", n]], out: ["Negative"] },
+  ];
   return [
-    { line: 0, note: `Check the first condition: is n > 0?  (${n} > 0 is false)`, vars: [["n", n]], out: [] },
-    { line: 2, note: `First branch skipped. else-if: is n < 0?  (${n} < 0 is true)`, vars: [["n", n]], out: [] },
-    { line: 3, note: "This branch runs — the rest of the chain is skipped.", vars: [["n", n]], out: ["Negative"] },
+    { line: 0, note: "Check: is n > 0?  0 > 0 is false.", vars: [["n", n]], out: [] },
+    { line: 2, note: "else-if: is n < 0?  0 < 0 is false.", vars: [["n", n]], out: [] },
+    { line: 5, note: "Both failed → the else runs.", vars: [["n", n]], out: ["Zero"] },
   ];
 }
-function logicalAnd(): Frame[] {
-  const n = 150;
+function logicalAnd(inp: number[] = [150]): Frame[] {
+  const n = inp[0] ?? 150; const inRange = n >= 1 && n <= 100;
   return [
-    { line: 1, note: `Left side: n >= 1 → ${n} >= 1 is true.`, vars: [["n", n]], out: [] },
-    { line: 1, note: `Right side: n <= 100 → ${n} <= 100 is false. true && false = false.`, vars: [["n", n]], out: [] },
-    { line: 3, note: "The && failed, so we fall to else.", vars: [["n", n]], out: [] },
-    { line: 4, note: "Print the result.", vars: [["n", n]], out: ["Outside"] },
+    { line: 1, note: `Left side: n >= 1 → ${n} >= 1 is ${n >= 1}.`, vars: [["n", n]], out: [] },
+    { line: 1, note: `Right side: n <= 100 → ${n} <= 100 is ${n <= 100}. ${n >= 1} && ${n <= 100} = ${inRange}.`, vars: [["n", n]], out: [] },
+    { line: inRange ? 2 : 3, note: inRange ? "Both true → the if body runs." : "The && failed, so we fall to else.", vars: [["n", n]], out: [inRange ? "In range" : "Outside"] },
   ];
 }
 
 /* ─────────────────────────── void function ─────────────────────────── */
-function voidGreet(): Frame[] {
+function voidGreet(_a?: number[], _t?: number, s?: string): Frame[] {
+  const n1 = (s || "Sara").trim() || "Sara", n2 = "Omar";
   return [
-    { line: 3, note: "main calls greet(\"Sara\") → jump into the function.", vars: [["name", "—"]], out: [] },
-    { line: 0, note: "Inside greet: the parameter name = \"Sara\".", vars: [["name", "\"Sara\""]], out: [] },
-    { line: 1, note: "Print the greeting. A void function returns nothing — it just does work.", vars: [["name", "\"Sara\""]], out: ["Hi Sara"] },
-    { line: 3, note: "Back in main — call the same function again with a new value.", vars: [["name", "\"Omar\""]], out: ["Hi Sara"] },
-    { line: 1, note: "name = \"Omar\" this time → write it once, reuse it forever.", vars: [["name", "\"Omar\""]], out: ["Hi Sara", "Hi Omar"] },
+    { line: 3, note: `main calls greet("${n1}") → jump into the function.`, vars: [["name", "—"]], out: [] },
+    { line: 0, note: `Inside greet: the parameter name = "${n1}".`, vars: [["name", `"${n1}"`]], out: [] },
+    { line: 1, note: "Print the greeting. A void function returns nothing — it just does work.", vars: [["name", `"${n1}"`]], out: [`Hi ${n1}`] },
+    { line: 3, note: "Back in main — call the same function again with a new value.", vars: [["name", `"${n2}"`]], out: [`Hi ${n1}`] },
+    { line: 1, note: `name = "${n2}" this time → write it once, reuse it forever.`, vars: [["name", `"${n2}"`]], out: [`Hi ${n1}`, `Hi ${n2}`] },
   ];
 }
 
@@ -234,20 +272,20 @@ function linearSearch(a: number[] = [8, 3, 5, 9, 2], x = 9): Frame[] {
 }
 
 /* ─────────────────────────── STL: stack & queue ─────────────────────────── */
-function stackLIFO(): Frame[] {
+function stackLIFO(a: number[] = [5, 8, 3]): Frame[] {
   const f: Frame[] = []; const s: number[] = [];
   f.push({ arr: [], line: 0, note: "An empty stack. Rule: Last In, First Out.", vars: [["size", 0]] });
-  for (const x of [5, 8, 3]) { s.push(x); f.push({ arr: [...s], best: s.length - 1, ptr: [["top", s.length - 1]], line: 1, note: `push(${x}) → it lands on top.`, vars: [["size", s.length]] }); }
+  for (const x of a) { s.push(x); f.push({ arr: [...s], best: s.length - 1, ptr: [["top", s.length - 1]], line: 1, note: `push(${x}) → it lands on top.`, vars: [["size", s.length]] }); }
   f.push({ arr: [...s], best: s.length - 1, ptr: [["top", s.length - 1]], line: 3, note: `top() peeks the top = ${s[s.length - 1]} without removing it.`, vars: [["size", s.length]] });
   const popped = s.pop()!;
   f.push({ arr: [...s], best: s.length - 1, ptr: [["top", s.length - 1]], line: 2, note: `pop() removes the top (${popped}) — the most recent one leaves first.`, vars: [["size", s.length]] });
   f.push({ arr: [...s], best: s.length - 1, ptr: [["top", s.length - 1]], line: 4, note: `size() = ${s.length}. empty() → false. You can only ever touch the top.`, vars: [["size", s.length]] });
   return f;
 }
-function queueFIFO(): Frame[] {
+function queueFIFO(a: number[] = [5, 8, 3]): Frame[] {
   const f: Frame[] = []; let q: number[] = [];
   f.push({ arr: [], line: 0, note: "An empty queue. Rule: First In, First Out — like a real line.", vars: [["size", 0]] });
-  for (const x of [5, 8, 3]) { q.push(x); f.push({ arr: [...q], best: q.length - 1, ptr: [["front", 0], ["back", q.length - 1]], line: 1, note: `push(${x}) joins the back.`, vars: [["size", q.length]] }); }
+  for (const x of a) { q.push(x); f.push({ arr: [...q], best: q.length - 1, ptr: [["front", 0], ["back", q.length - 1]], line: 1, note: `push(${x}) joins the back.`, vars: [["size", q.length]] }); }
   f.push({ arr: [...q], best: 0, ptr: [["front", 0]], line: 3, note: `front() = ${q[0]}, the one waiting longest. back() = ${q[q.length - 1]}.`, vars: [["size", q.length]] });
   const left = q[0]; q = q.slice(1);
   f.push({ arr: [...q], ptr: [["front", 0], ["back", q.length - 1]], line: 2, note: `pop() removes the front (${left}) — the oldest leaves first (opposite of a stack).`, vars: [["size", q.length]] });
@@ -256,33 +294,36 @@ function queueFIFO(): Frame[] {
 }
 
 /* ─────────────────────────── STL: map (frequency) ─────────────────────────── */
-function mapFreq(): Frame[] {
-  const votes = ["A", "B", "A", "A", "B"], f: Frame[] = [];
-  const cnt: Record<string, number> = { A: 0, B: 0 };
-  f.push({ arr: [...votes], line: 0, note: "Count how many votes each candidate (A / B) gets.", vars: [["A", 0], ["B", 0]] });
+function mapFreq(_a?: number[], _t?: number, s?: string): Frame[] {
+  const votes = ((s || "ABAAB").trim() || "ABAAB").slice(0, 10).toUpperCase().replace(/[^A-Z0-9]/g, "").split("");
+  const f: Frame[] = []; const cnt: Record<string, number> = {};
+  const chips = (): [string, number][] => Object.keys(cnt).sort().map((k) => [k, cnt[k]]);
+  f.push({ arr: [...votes], line: 0, note: "Count how many times each item appears — a map does this in O(n)." });
   for (let i = 0; i < votes.length; i++) {
-    cnt[votes[i]]++;
-    f.push({ arr: [...votes], cmp: [i], done: range(0, i), ptr: [["w", i]], line: 2, note: `See "${votes[i]}" → cnt["${votes[i]}"]++.`, vars: [["A", cnt.A], ["B", cnt.B]] });
+    cnt[votes[i]] = (cnt[votes[i]] || 0) + 1;
+    f.push({ arr: [...votes], cmp: [i], done: range(0, i), ptr: [["w", i]], line: 2, note: `See "${votes[i]}" → cnt["${votes[i]}"]++.`, vars: chips() });
   }
-  f.push({ arr: [...votes], done: range(0, votes.length), line: 3, note: "A has 3, B has 2 → A wins. A map counts anything in O(n).", vars: [["A", cnt.A], ["B", cnt.B]] });
+  const winner = chips().sort((a, b) => b[1] - a[1])[0];
+  f.push({ arr: [...votes], done: range(0, votes.length), line: 3, note: winner ? `"${winner[0]}" appears ${winner[1]}× — the most. A map keys anything → count.` : "Done.", vars: chips() });
   return f;
 }
 
 /* ─────────────────────────── more operators ─────────────────────────── */
-function incDec(): Frame[] {
+function incDec(inp: number[] = [5]): Frame[] {
+  const s0 = inp[0] ?? 5;
   return [
-    { line: 0, note: "Start with a score.", vars: [["score", 5]], out: [] },
-    { line: 1, note: "score++ adds 1 → 6. (score-- would subtract 1.)", vars: [["score", 6]], out: [] },
-    { line: 2, note: "score += 3 is shorthand for score = score + 3 → 9.", vars: [["score", 9]], out: [] },
-    { line: 3, note: "Print the final score.", vars: [["score", 9]], out: ["9"] },
+    { line: 0, note: `Start with a score of ${s0}.`, vars: [["score", s0]], out: [] },
+    { line: 1, note: `score++ adds 1 → ${s0 + 1}. (score-- would subtract 1.)`, vars: [["score", s0 + 1]], out: [] },
+    { line: 2, note: `score += 3 is shorthand for score = score + 3 → ${s0 + 4}.`, vars: [["score", s0 + 4]], out: [] },
+    { line: 3, note: "Print the final score.", vars: [["score", s0 + 4]], out: [String(s0 + 4)] },
   ];
 }
-function logicalOr(): Frame[] {
-  const day = 7;
+function logicalOr(inp: number[] = [7]): Frame[] {
+  const day = inp[0] ?? 7; const weekend = day === 6 || day === 7;
   return [
-    { line: 1, note: `Left side: day == 6? (${day} == 6 is false).`, vars: [["day", day]], out: [] },
-    { line: 1, note: `OR only needs ONE true. Right: day == 7? (${day} == 7 is true) → whole thing is true.`, vars: [["day", day]], out: [] },
-    { line: 2, note: "Condition passed → it's the weekend.", vars: [["day", day]], out: ["Weekend"] },
+    { line: 1, note: `Left side: day == 6? (${day} == 6 is ${day === 6}).`, vars: [["day", day]], out: [] },
+    { line: 1, note: `OR only needs ONE true. Right: day == 7? (${day} == 7 is ${day === 7}) → whole thing is ${weekend}.`, vars: [["day", day]], out: [] },
+    { line: 2, note: weekend ? "Condition passed → it's the weekend." : "Neither matched → not the weekend (nothing prints).", vars: [["day", day]], out: weekend ? ["Weekend"] : [] },
   ];
 }
 
@@ -310,10 +351,11 @@ function grid2D(): Frame[] {
   f.push({ arr: [...g], cols: C, done: range(0, R * C), line: 3, note: "Grid stored — perfect for boards, maps and tables.", });
   return f;
 }
-function stringReverse(): Frame[] {
-  const s = ["C", "O", "D", "E"], n = s.length, f: Frame[] = [];
-  const out = [...s];
-  f.push({ arr: [...out], line: 0, note: 'A string is just an array of characters: "CODE".' });
+function stringReverse(_a?: number[], _t?: number, str?: string): Frame[] {
+  const src = ((str || "CODE").trim() || "CODE").slice(0, 10).toUpperCase().split("");
+  const n = src.length, f: Frame[] = [];
+  const out = [...src];
+  f.push({ arr: [...out], line: 0, note: `A string is just an array of characters: "${src.join("")}".` });
   let lo = 0, hi = n - 1;
   while (lo < hi) {
     f.push({ arr: [...out], cmp: [lo, hi], ptr: [["lo", lo], ["hi", hi]], line: 2, note: `Swap the ends: '${out[lo]}' ↔ '${out[hi]}'.` });
@@ -326,17 +368,17 @@ function stringReverse(): Frame[] {
 }
 
 /* ─────────────────────────── complexity: O(log n) ─────────────────────────── */
-function oLogN(): Frame[] {
-  const f: Frame[] = []; let n = 16, steps = 0;
+function oLogN(a: number[] = [16]): Frame[] {
+  const f: Frame[] = []; let n = Math.max(2, Math.min(64, a[0] ?? 16)); const n0 = n; let steps = 0;
   const pile = (m: number): number[] => Array.from({ length: m }, (_, i) => i + 1);
-  f.push({ arr: pile(n), line: 0, note: "Start with n = 16 items to search through.", vars: [["n", n], ["steps", 0]] });
+  f.push({ arr: pile(n), line: 0, note: `Start with n = ${n} items to search through.`, vars: [["n", n], ["steps", 0]] });
   while (n > 1) {
     f.push({ arr: pile(n), line: 1, note: `Check the loop: n > 1?  ${n} > 1 is true → run the body.`, vars: [["n", n], ["steps", steps]] });
     const prev = n; n = Math.floor(n / 2); steps++;
     f.push({ arr: pile(n), cmp: range(0, n), line: 2, note: `n /= 2 → ${prev} becomes ${n}. Half the items are gone (step ${steps}).`, vars: [["n", n], ["steps", steps]] });
   }
   f.push({ arr: pile(n), line: 1, note: `Check the loop: n > 1?  ${n} > 1 is false → stop.`, vars: [["n", n], ["steps", steps]] });
-  f.push({ arr: pile(n), done: [0], line: 3, note: `Just ${steps} steps to shrink 16 → 1. Halving each time ⇒ O(log n) — blazing fast.`, vars: [["steps", steps]] });
+  f.push({ arr: pile(n), done: [0], line: 3, note: `Just ${steps} steps to shrink ${n0} → 1. Halving each time ⇒ O(log n) — blazing fast.`, vars: [["steps", steps]] });
   return f;
 }
 
@@ -348,13 +390,54 @@ function pairEx(): Frame[] {
     { line: 2, note: "Great for returning two things at once, or storing name+grade together.", vars: [["p.first", "\"Sara\""], ["p.second", 90]], out: ["Sara", "90"] },
   ];
 }
-function priorityQueue(): Frame[] {
+function priorityQueue(a: number[] = [4, 9, 2]): Frame[] {
   const f: Frame[] = []; const pq: number[] = [];
-  const sort = () => pq.sort((a, b) => b - a); // biggest at front (top)
+  const sort = () => pq.sort((p, q) => q - p); // biggest at front (top)
   f.push({ arr: [], line: 0, note: "A priority_queue keeps the biggest element on top, always.", vars: [["size", 0]] });
-  for (const x of [4, 9, 2]) { pq.push(x); sort(); f.push({ arr: [...pq], best: 0, ptr: [["top", 0]], line: 1, note: `push(${x}) → it slots in so the max stays on top.`, vars: [["top", pq[0]]] }); }
+  for (const x of a) { pq.push(x); sort(); f.push({ arr: [...pq], best: 0, ptr: [["top", 0]], line: 1, note: `push(${x}) → it slots in so the max stays on top.`, vars: [["top", pq[0]]] }); }
   const top = pq.shift()!;
-  f.push({ arr: [...pq], best: 0, ptr: [["top", 0]], line: 2, note: `pop() always removes the largest (${top}). Now ${pq[0]} is on top.`, vars: [["top", pq[0]]] });
+  f.push({ arr: [...pq], best: 0, ptr: [["top", 0]], line: 2, note: `pop() always removes the largest (${top}). Now ${pq[0] ?? "—"} is on top.`, vars: [["top", pq[0] ?? "—"]] });
+  return f;
+}
+// deque — add/remove at both ends
+function dequeEx(a: number[] = [5, 8, 3]): Frame[] {
+  const f: Frame[] = []; let dq: number[] = a.slice(0, 4);
+  f.push({ arr: [...dq], ptr: [["front", 0], ["back", dq.length - 1]], done: range(0, dq.length), line: 0, note: "A deque lets you add or remove from BOTH ends." });
+  dq = [99, ...dq];
+  f.push({ arr: [...dq], best: 0, ptr: [["front", 0], ["back", dq.length - 1]], line: 1, note: "push_front(99) → goes on the front." });
+  dq = [...dq, 7];
+  f.push({ arr: [...dq], best: dq.length - 1, ptr: [["front", 0], ["back", dq.length - 1]], line: 2, note: "push_back(7) → goes on the back." });
+  const fr = dq[0]; dq = dq.slice(1);
+  f.push({ arr: [...dq], ptr: [["front", 0], ["back", dq.length - 1]], line: 3, note: `pop_front() removes the front (${fr}).` });
+  const bk = dq[dq.length - 1]; dq = dq.slice(0, -1);
+  f.push({ arr: [...dq], done: range(0, dq.length), ptr: [["front", 0], ["back", dq.length - 1]], line: 4, note: `pop_back() removes the back (${bk}). Best of a stack AND a queue.` });
+  return f;
+}
+// multiset — sorted, KEEPS duplicates
+function multisetEx(a: number[] = [4, 2, 4, 7, 2]): Frame[] {
+  const f: Frame[] = []; const ms: number[] = [];
+  f.push({ arr: [], line: 0, note: "A multiset is like a set but it KEEPS duplicates, always sorted." });
+  for (const x of a) { ms.push(x); ms.sort((p, q) => p - q); f.push({ arr: [...ms], done: range(0, ms.length), best: ms.indexOf(x), line: 1, note: `insert(${x}) — added in sorted order (duplicates allowed).`, vars: [["size", ms.length]] }); }
+  const target = a[0] ?? 0; const c = ms.filter((v) => v === target).length;
+  f.push({ arr: [...ms], cmp: ms.map((v, i) => (v === target ? i : -1)).filter((i) => i >= 0), line: 2, note: `count(${target}) = ${c} — unlike a set, it can be more than 1.`, vars: [["count", c]] });
+  return f;
+}
+// string operations
+function stringOps(_a?: number[], _t?: number, s?: string): Frame[] {
+  const chars = ((s || "cpc").trim() || "cpc").slice(0, 10).split(""); const f: Frame[] = [];
+  f.push({ arr: [...chars], line: 0, note: `A C++ string: "${chars.join("")}". It behaves like a growable array of chars.` });
+  f.push({ arr: [...chars], done: range(0, chars.length), line: 1, note: `s.size() = ${chars.length} — how many characters.`, vars: [["size", chars.length]] });
+  f.push({ arr: [...chars], best: 0, ptr: [["0", 0]], line: 2, note: `Access by index: s[0] = '${chars[0]}' (just like an array).` });
+  const app = [...chars, "!"];
+  f.push({ arr: app, best: app.length - 1, line: 3, note: "s.push_back('!') appends a character at the end." });
+  return f;
+}
+// O(1) — constant time
+function oConstant(a: number[] = [8, 3, 5, 9, 2]): Frame[] {
+  const f: Frame[] = [];
+  f.push({ arr: a, line: 0, note: `An array of ${a.length} elements. It could be a million — doesn't matter.` });
+  f.push({ arr: a, best: 0, ptr: [["0", 0]], line: 1, note: `Read a[0] = ${a[0]} directly. One step — no loop.` });
+  f.push({ arr: a, done: range(0, a.length), line: 2, note: `size() is stored, so it's instant too. This is O(1): the work never grows with n.`, vars: [["n", a.length]] });
   return f;
 }
 
@@ -867,46 +950,52 @@ function segUpdate(): Frame[] {
 // ── Registry: topic → one or more example lessons ──
 export const LESSONS: Record<string, Lesson[]> = {
   "IO / Data Types": [
-    { title: "Read input, print output", lang: "C++", kind: "cells", code: ["int a, b;", "cin >> a >> b;", "cout << a + b;"], build: ioSum },
-    { title: "Data types", lang: "C++", kind: "cells", code: ["int age = 19;", "double gpa = 3.7;", "char grade = 'A';", "cout << age << gpa << grade;"], build: ioTypes },
+    { title: "Read input, print output", lang: "C++", kind: "cells", input: { label: "Two numbers (a b)", def: [7, 5], max: 2 }, code: ["int a, b;", "cin >> a >> b;", "cout << a + b;"], build: ioSum },
+    { title: "Variables & assignment", lang: "C++", kind: "cells", code: ["int a = 5;", "int b = 10;", "a = b;      // reassign a", "cout << a;"], build: variablesAssign },
+    { title: "Data types", lang: "C++", kind: "cells", code: ["int age = 19;", "long long big = 5000000000;", "double gpa = 3.7;", "char grade = 'A';  bool passed = true;", "cout << age << gpa << grade;"], build: ioTypes },
   ],
   "Conditions & Operators": [
-    { title: "Arithmetic operators", lang: "C++", kind: "cells", code: ["int a = 7, b = 3;", "cout << a + b;   // sum", "cout << a / b;   // integer divide", "cout << a % b;   // remainder"], build: arithmeticOps },
-    { title: "if / else-if / else", lang: "C++", kind: "cells", code: ["if (n > 0)", "    cout << \"Positive\";", "else if (n < 0)", "    cout << \"Negative\";", "else", "    cout << \"Zero\";"], build: signOfNumber },
-    { title: "Logical AND (&&)", lang: "C++", kind: "cells", code: ["// is n in [1, 100]?", "if (n >= 1 && n <= 100)", "    cout << \"In range\";", "else", "    cout << \"Outside\";"], build: logicalAnd },
-    { title: "Logical OR (||)", lang: "C++", kind: "cells", code: ["// day 6 or 7 = weekend", "if (day == 6 || day == 7)", "    cout << \"Weekend\";"], build: logicalOr },
-    { title: "++ , -- and +=", lang: "C++", kind: "cells", code: ["int score = 5;", "score++;      // +1", "score += 3;   // +3", "cout << score;"], build: incDec },
+    { title: "Arithmetic operators", lang: "C++", kind: "cells", input: { label: "a and b", def: [7, 3], max: 2 }, code: ["int a = 7, b = 3;", "cout << a + b;   // sum", "cout << a / b;   // integer divide", "cout << a % b;   // remainder"], build: arithmeticOps },
+    { title: "if / else-if / else", lang: "C++", kind: "cells", input: { label: "A number (n)", def: [-4], max: 1 }, code: ["if (n > 0)", "    cout << \"Positive\";", "else if (n < 0)", "    cout << \"Negative\";", "else", "    cout << \"Zero\";"], build: signOfNumber },
+    { title: "Logical AND (&&)", lang: "C++", kind: "cells", input: { label: "A number (n)", def: [150], max: 1 }, code: ["// is n in [1, 100]?", "if (n >= 1 && n <= 100)", "    cout << \"In range\";", "else", "    cout << \"Outside\";"], build: logicalAnd },
+    { title: "Logical OR (||)", lang: "C++", kind: "cells", input: { label: "Day (1–7)", def: [7], max: 1 }, code: ["// day 6 or 7 = weekend", "if (day == 6 || day == 7)", "    cout << \"Weekend\";"], build: logicalOr },
+    { title: "++ , -- and +=", lang: "C++", kind: "cells", input: { label: "Start score", def: [5], max: 1 }, code: ["int score = 5;", "score++;      // +1", "score += 3;   // +3", "cout << score;"], build: incDec },
   ],
   "Loops": [
     { title: "Sum an array", lang: "C++", kind: "bars", input: { label: "Numbers to add", def: [4, 2, 7, 1, 5], max: 9 }, code: ["int sum = 0;", "for (int i = 0; i < n; i++)", "    sum += a[i];", "// sum holds the total"], build: arraySum },
-    { title: "Countdown", lang: "C++", kind: "cells", code: ["for (int i = 5; i >= 1; i--)", "    cout << i << ' ';", "cout << \"Go!\";"], build: countdown },
+    { title: "Countdown (while)", lang: "C++", kind: "cells", input: { label: "Count down from", def: [5], max: 1 }, code: ["for (int i = 5; i >= 1; i--)", "    cout << i << ' ';", "cout << \"Go!\";"], build: countdown },
+    { title: "do-while (runs once)", lang: "C++", kind: "cells", input: { label: "Start i at", def: [5], max: 1 }, code: ["int i = 5;", "  cout << i << ' ';   // body first", "  i++;", "} while (i < 3);", "// ran once even though 5 < 3 is false"], build: doWhile },
     { title: "Nested loops (grid)", lang: "C++", kind: "grid", code: ["for (int i = 0; i < R; i++)", "  for (int j = 0; j < C; j++)", "    a[i][j] = (i+1)*(j+1);", "// R*C total steps"], build: nestedLoops },
   ],
   "Arrays": [
-    { title: "Read into an array", lang: "C++", kind: "cells", code: ["int a[n];", "for (int i = 0; i < n; i++)", "    cin >> a[i];", "// array is filled"], build: arrayInput },
-    { title: "Print an array", lang: "C++", kind: "cells", code: ["for (int i = 0; i < n; i++)", "    cout << a[i] << ' ';", "// whole array printed"], build: arrayOutput },
+    { title: "Read into an array", lang: "C++", kind: "cells", input: { label: "Values to read", def: [4, 7, 2, 9], max: 9 }, code: ["int a[n];", "for (int i = 0; i < n; i++)", "    cin >> a[i];", "// array is filled"], build: arrayInput },
+    { title: "Print an array", lang: "C++", kind: "cells", input: { label: "Array to print", def: [4, 7, 2, 9], max: 9 }, code: ["for (int i = 0; i < n; i++)", "    cout << a[i] << ' ';", "// whole array printed"], build: arrayOutput },
     { title: "Find the maximum", lang: "C++", kind: "bars", input: { label: "Your array", def: [3, 8, 2, 9, 5], max: 9 }, code: ["int best = a[0];", "for (int i = 1; i < n; i++)", "    if (a[i] > best)", "        best = a[i];", "// best is the maximum"], build: findMax },
     { title: "2D array (grid)", lang: "C++", kind: "grid", code: ["char b[3][3];", "for (int i = 0; i < 3; i++)", "  for (int j = 0; j < 3; j++)", "    cin >> b[i][j];"], build: grid2D },
-    { title: "Reverse a string", lang: "C++", kind: "cells", code: ["int lo = 0, hi = s.size()-1;", "while (lo < hi) {", "  swap(s[lo], s[hi]);", "  lo++; hi--;", "}"], build: stringReverse },
+    { title: "Reverse a string", lang: "C++", kind: "cells", input: { label: "A word", text: "CODE", maxLen: 10 }, code: ["int lo = 0, hi = s.size()-1;", "while (lo < hi) {", "  swap(s[lo], s[hi]);", "  lo++; hi--;", "}"], build: stringReverse },
   ],
   "Functions": [
-    { title: "void function (reuse)", lang: "C++", kind: "cells", code: ["void greet(string name) {", "    cout << \"Hi \" << name;", "}", "greet(\"Sara\");", "greet(\"Omar\");"], build: voidGreet },
-    { title: "return a value", lang: "C++", kind: "cells", code: ["int square(int n) {", "    return n * n;", "}", "int result = square(5);", "cout << result;"], build: functionReturn },
+    { title: "void function (reuse)", lang: "C++", kind: "cells", input: { label: "A name", text: "Sara", maxLen: 12 }, code: ["void greet(string name) {", "    cout << \"Hi \" << name;", "}", "greet(\"Sara\");", "greet(\"Omar\");"], build: voidGreet },
+    { title: "return a value", lang: "C++", kind: "cells", input: { label: "A number (n)", def: [5], max: 1 }, code: ["int square(int n) {", "    return n * n;", "}", "int result = square(5);", "cout << result;"], build: functionReturn },
   ],
   "STL pt 1": [
-    { title: "vector — grows itself", lang: "C++", kind: "cells", use: "Dynamic arrays when you don't know the size up front — the default container in competitive programming.", code: ["vector<int> v;", "v.push_back(x);   // add at end", "v.pop_back();     // remove last", "v.back();         // last element", "v.size();         // how many"], build: vectorPush },
-    { title: "stack — LIFO", lang: "C++", kind: "cells", use: "Matching brackets, undo history, DFS, and \"nearest smaller element\" problems.", code: ["stack<int> s;", "s.push(x);   // onto the top", "s.pop();     // remove top", "s.top();     // peek top", "s.size();    // how many"], build: stackLIFO },
-    { title: "queue — FIFO", lang: "C++", kind: "cells", use: "BFS traversal and any first-come-first-served simulation.", code: ["queue<int> q;", "q.push(x);    // at the back", "q.pop();      // from the front", "q.front();    // peek front", "q.size();     // how many"], build: queueFIFO },
+    { title: "vector — grows itself", lang: "C++", kind: "cells", use: "Dynamic arrays when you don't know the size up front — the default container in competitive programming.", input: { label: "Values to push", def: [5, 8, 3], max: 7 }, code: ["vector<int> v;", "v.push_back(x);   // add at end", "v.pop_back();     // remove last", "v.back();         // last element", "v.size();         // how many"], build: vectorPush },
+    { title: "string — chars you can grow", lang: "C++", kind: "cells", use: "Text handling — reading words, checking characters, building output.", input: { label: "A word", text: "cpc", maxLen: 10 }, code: ["string s = \"cpc\";", "s.size();          // length", "s[0];              // a char", "s.push_back('!');  // append"], build: stringOps },
+    { title: "stack — LIFO", lang: "C++", kind: "stack", use: "Matching brackets, undo history, DFS, and \"nearest smaller element\" problems.", input: { label: "Values to push", def: [5, 8, 3], max: 7 }, code: ["stack<int> s;", "s.push(x);   // onto the top", "s.pop();     // remove top", "s.top();     // peek top", "s.size();    // how many"], build: stackLIFO },
+    { title: "queue — FIFO", lang: "C++", kind: "cells", use: "BFS traversal and any first-come-first-served simulation.", input: { label: "Values to push", def: [5, 8, 3], max: 7 }, code: ["queue<int> q;", "q.push(x);    // at the back", "q.pop();      // from the front", "q.front();    // peek front", "q.size();     // how many"], build: queueFIFO },
     { title: "pair — bundle two values", lang: "C++", kind: "cells", use: "Returning two values at once, or storing coordinates / (weight, node) for graphs.", code: ["pair<string,int> p = {\"Sara\", 90};", "cout << p.first;", "cout << p.second;"], build: pairEx },
   ],
   "STL pt 2": [
-    { title: "set — unique & sorted", lang: "C++", kind: "cells", use: "A sorted, duplicate-free collection with fast \"have I seen this?\" checks.", code: ["set<int> s;", "s.insert(x);   // unique, sorted", "s.erase(x);    // remove x", "s.count(x);    // 1 if present", "s.size();      // how many"], build: stlSet },
-    { title: "map — count things", lang: "C++", kind: "cells", use: "Counting occurrences and looking values up by a key (name → score).", code: ["map<string,int> cnt;", "for (string w : votes)", "    cnt[w]++;", "// winner = highest count"], build: mapFreq },
-    { title: "priority_queue — max on top", lang: "C++", kind: "cells", use: "Always grabbing the current best/worst — Dijkstra, greedy scheduling, top-K.", code: ["priority_queue<int> pq;", "pq.push(x);   // keeps max on top", "pq.pop();     // removes the max"], build: priorityQueue },
+    { title: "set — unique & sorted", lang: "C++", kind: "cells", use: "A sorted, duplicate-free collection with fast \"have I seen this?\" checks.", input: { label: "Values to insert", def: [4, 2, 4, 7], max: 8 }, code: ["set<int> s;", "s.insert(x);   // unique, sorted", "s.erase(x);    // remove x", "s.count(x);    // 1 if present", "s.size();      // how many"], build: stlSet },
+    { title: "multiset — sorted, keeps dups", lang: "C++", kind: "cells", use: "Like a set but counts repeats — running medians, frequency with order.", input: { label: "Values (dups ok)", def: [4, 2, 4, 7, 2], max: 8 }, code: ["multiset<int> ms;", "ms.insert(x);   // keeps duplicates", "ms.count(x);    // how many x's"], build: multisetEx },
+    { title: "map — count things", lang: "C++", kind: "cells", use: "Counting occurrences and looking values up by a key (name → score).", input: { label: "Items (e.g. ABAAB)", text: "ABAAB", maxLen: 10 }, code: ["map<char,int> cnt;", "for (char c : items)", "    cnt[c]++;", "// most frequent wins"], build: mapFreq },
+    { title: "deque — both ends", lang: "C++", kind: "cells", use: "Sliding-window maximum, and anything needing fast front AND back edits.", input: { label: "Values", def: [5, 8, 3], max: 4 }, code: ["deque<int> dq;", "dq.push_front(x);", "dq.push_back(x);", "dq.pop_front();", "dq.pop_back();"], build: dequeEx },
+    { title: "priority_queue — max on top", lang: "C++", kind: "cells", use: "Always grabbing the current best/worst — Dijkstra, greedy scheduling, top-K.", input: { label: "Values to push", def: [4, 9, 2], max: 7 }, code: ["priority_queue<int> pq;", "pq.push(x);   // keeps max on top", "pq.pop();     // removes the max"], build: priorityQueue },
   ],
   "Complexities": [
+    { title: "O(1) — constant", lang: "C++", kind: "bars", use: "Direct array access and size — the work never grows with n.", input: { label: "Any array", def: [8, 3, 5, 9, 2], max: 9 }, code: ["// array of any size n", "int x = a[0];       // direct access", "int n = a.size();   // instant"], build: oConstant },
     { title: "O(n) — linear search", lang: "C++", kind: "cells", use: "Finding an element in an unsorted list — the baseline scan.", input: { label: "Array", def: [8, 3, 5, 9, 2], max: 9, target: 9, targetLabel: "Search for" }, code: ["for (int i = 0; i < n; i++)", "    if (a[i] == x)", "        return i;   // found", "// worst case: scan all n"], build: linearSearch },
-    { title: "O(log n) — halving", lang: "C++", kind: "grid", use: "Why binary search and balanced trees are fast — each step halves the work.", code: ["int n = 16;", "while (n > 1)", "    n /= 2;   // throw away half", "// only ~log2(n) steps"], build: oLogN },
+    { title: "O(log n) — halving", lang: "C++", kind: "grid", use: "Why binary search and balanced trees are fast — each step halves the work.", input: { label: "n (2–64)", def: [16], max: 1 }, code: ["int n = 16;", "while (n > 1)", "    n /= 2;   // throw away half", "// only ~log2(n) steps"], build: oLogN },
     { title: "O(n²) — bubble sort", lang: "C++", kind: "bars", use: "Seeing why quadratic sorts are too slow for large n (use built-in sort in practice).", input: { label: "Array to sort", def: [5, 2, 8, 1, 9, 3], max: 8 }, code: ["// sort a[] ascending", "for (int i = 0; i < n-1; i++)", "  for (int j = 0; j < n-1-i; j++)", "    if (a[j] > a[j+1])", "      swap(a[j], a[j+1]);"], build: bubbleSort },
   ],
   "Recursion": [

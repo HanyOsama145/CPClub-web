@@ -127,7 +127,12 @@
       "Bash(cd \"C:/Users/hanyo/Desktop/CPClub Website\" && cp \"C:/Users/hanyo/Downloads/CPClub.png\" public/CPClub.png && ls -la public/CPClub.png)",
       "Bash(node -e \"console.log\\(require\\('./package.json'\\).scripts\\)\")",
       "mcp__e3de507a-37df-4026-a419-945671b29b7e__read_file_content",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Bash(cp __TRACKED_VAR__/4.png public/demo/overview.png)",
+      "Bash(cp __TRACKED_VAR__/5.png public/demo/sheets.png)",
+      "Bash(cp __TRACKED_VAR__/6.png public/demo/practice.png)",
+      "Bash(cp __TRACKED_VAR__/7.png public/demo/learn.png)",
+      "Bash(cp __TRACKED_VAR__/8.png public/demo/schedule.png)"
     ]
   }
 }

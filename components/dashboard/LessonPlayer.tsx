@@ -8,15 +8,18 @@ export default function LessonPlayer({ lessons }: { lessons: Lesson[] }) {
   const lesson = lessons[Math.min(ex, lessons.length - 1)];
 
   // custom student input (only for lessons that declare `input`)
-  const [custom, setCustom] = useState<{ arr: number[]; target?: number } | null>(null);
+  const [custom, setCustom] = useState<{ arr?: number[]; target?: number; text?: string } | null>(null);
   const [rawArr, setRawArr] = useState("");
   const [rawTarget, setRawTarget] = useState("");
+  const [rawText, setRawText] = useState("");
   const [inputErr, setInputErr] = useState<string | null>(null);
+  const isText = !!lesson.input && lesson.input.text != null; // text-input lesson (strings/names)
 
   const frames = useMemo(() => {
-    if (lesson.input) return lesson.build(custom?.arr ?? lesson.input.def, custom?.target ?? lesson.input.target);
-    return lesson.build();
-  }, [lesson, custom]);
+    if (!lesson.input) return lesson.build();
+    if (isText) return lesson.build(undefined, undefined, custom?.text ?? lesson.input.text);
+    return lesson.build(custom?.arr ?? lesson.input.def, custom?.target ?? lesson.input.target);
+  }, [lesson, custom, isText]);
 
   const [k, setK] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -26,8 +29,9 @@ export default function LessonPlayer({ lessons }: { lessons: Lesson[] }) {
   useEffect(() => { setEx(0); }, [lessons]);        // new topic → first example
   useEffect(() => {                                 // reset when example changes
     stop(); setK(0); setCustom(null); setInputErr(null);
-    setRawArr(lesson.input ? lesson.input.def.join(", ") : "");
+    setRawArr(lesson.input?.def ? lesson.input.def.join(", ") : "");
     setRawTarget(lesson.input?.target != null ? String(lesson.input.target) : "");
+    setRawText(lesson.input?.text != null ? lesson.input.text : "");
   }, [lesson]);
   useEffect(() => { setK(0); }, [frames]);          // restart when input rebuilds the frames
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
@@ -47,6 +51,12 @@ export default function LessonPlayer({ lessons }: { lessons: Lesson[] }) {
 
   const runCustom = () => {
     const spec = lesson.input!;
+    if (isText) {
+      const t = rawText.trim();
+      if (!t) { setInputErr("Type something first."); return; }
+      if (t.length > (spec.maxLen || 14)) { setInputErr(`Keep it to ${spec.maxLen || 14} characters.`); return; }
+      setInputErr(null); stop(); setCustom({ text: t }); return;
+    }
     const arr = rawArr.split(/[\s,]+/).filter(Boolean).map(Number);
     if (arr.some((x) => !Number.isFinite(x) || !Number.isInteger(x))) { setInputErr("Use whole numbers, separated by spaces or commas."); return; }
     if (arr.length < 1) { setInputErr("Enter at least one number."); return; }
@@ -56,7 +66,12 @@ export default function LessonPlayer({ lessons }: { lessons: Lesson[] }) {
     if (spec.target != null) { target = Number(rawTarget); if (!Number.isInteger(target)) { setInputErr("Target must be a whole number."); return; } }
     setInputErr(null); stop(); setCustom({ arr, target });
   };
-  const resetCustom = () => { stop(); setCustom(null); setInputErr(null); setRawArr(lesson.input!.def.join(", ")); setRawTarget(lesson.input?.target != null ? String(lesson.input.target) : ""); };
+  const resetCustom = () => {
+    stop(); setCustom(null); setInputErr(null);
+    setRawArr(lesson.input?.def ? lesson.input.def.join(", ") : "");
+    setRawTarget(lesson.input?.target != null ? String(lesson.input.target) : "");
+    setRawText(lesson.input?.text != null ? lesson.input.text : "");
+  };
 
   // shared cell renderer (used by "cells" and "grid"); compact shrinks it for dense grids
   const Cell = (v: number | string, idx: number, showIndex: boolean, compact = false) => {
@@ -168,10 +183,15 @@ export default function LessonPlayer({ lessons }: { lessons: Lesson[] }) {
         <div className="flex flex-wrap items-end gap-3 p-4 rounded-2xl bg-[#0071BC]/[0.05] border border-[#0071BC]/15">
           <div className="flex-1 min-w-[200px]">
             <label className="block text-[11px] font-black uppercase tracking-wide text-onyx/45 mb-1.5">{lesson.input.label}</label>
-            <input value={rawArr} onChange={(e) => setRawArr(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runCustom()}
-              placeholder="e.g. 4, 2, 7, 1, 5" className="w-full px-3.5 py-2.5 rounded-xl border border-onyx/15 bg-white text-[14px] font-mono text-onyx focus:outline-none focus:border-[#0071BC]" />
+            {isText ? (
+              <input value={rawText} onChange={(e) => setRawText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runCustom()}
+                placeholder="type here…" className="w-full px-3.5 py-2.5 rounded-xl border border-onyx/15 bg-white text-[14px] font-mono text-onyx focus:outline-none focus:border-[#0071BC]" />
+            ) : (
+              <input value={rawArr} onChange={(e) => setRawArr(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runCustom()}
+                placeholder="e.g. 4, 2, 7, 1, 5" className="w-full px-3.5 py-2.5 rounded-xl border border-onyx/15 bg-white text-[14px] font-mono text-onyx focus:outline-none focus:border-[#0071BC]" />
+            )}
           </div>
-          {lesson.input.target != null && (
+          {!isText && lesson.input.target != null && (
             <div className="w-28">
               <label className="block text-[11px] font-black uppercase tracking-wide text-onyx/45 mb-1.5">{lesson.input.targetLabel || "Target"}</label>
               <input value={rawTarget} onChange={(e) => setRawTarget(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runCustom()}
@@ -231,6 +251,25 @@ export default function LessonPlayer({ lessons }: { lessons: Lesson[] }) {
               {f.arr && lesson.kind === "cells" && (
                 <div className="flex flex-wrap items-start justify-center gap-3 w-full">
                   {f.arr.map((v, idx) => Cell(v, idx, true))}
+                </div>
+              )}
+
+              {lesson.kind === "stack" && (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="text-[11px] font-black uppercase tracking-wide text-onyx/40 h-4">{f.arr && f.arr.length ? "top ↓" : ""}</div>
+                  <div className="flex flex-col-reverse gap-1.5 px-2.5 pb-2.5 pt-1 rounded-b-2xl border-2 border-t-0 border-onyx/20 bg-onyx/[0.02] min-w-[150px] min-h-[64px] justify-center">
+                    {(!f.arr || f.arr.length === 0) && <div className="text-[12px] text-onyx/35 font-semibold py-4">empty stack</div>}
+                    {f.arr && f.arr.map((v, idx) => {
+                      const top = f.best === idx, cmp = f.cmp?.includes(idx);
+                      const cls = top ? "border-[#39B54A] bg-[#39B54A]/12" : cmp ? "border-[#F7931E] bg-[#F7931E]/12" : "border-onyx/12 bg-white";
+                      return (
+                        <div key={idx} className={`relative w-32 h-11 rounded-lg border-2 ${cls} flex items-center justify-center font-black text-[16px] text-onyx transition-all duration-300`}>
+                          {v}
+                          {top && <span className="absolute -right-11 text-[10px] font-black text-[#39B54A]">← top</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
