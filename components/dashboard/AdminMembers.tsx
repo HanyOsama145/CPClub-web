@@ -63,6 +63,29 @@ export default function AdminMembers() {
     setMemberships(prev => prev.filter(m => !(m.student_id === studentId && m.season === config.season)));
   };
 
+  // Promote a student to coach (server-side, admin-only). They move to the users table.
+  const makeCoach = async (studentId: string, name: string) => {
+    if (!confirm(`Promote ${name} to coach? They'll gain coach access and leave the student list.`)) return;
+    setBusyId(studentId);
+    setMessage(null);
+    try {
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      const res = await fetch("/api/admin/set-coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ userId: studentId, action: "promote" }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || "Failed");
+      setStudents(prev => prev.filter(x => x.id !== studentId));
+      setMessage(`${name} is now a coach.`);
+    } catch (e: any) {
+      setMessage("Could not promote: " + (e?.message || "error"));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const saveConfig = async () => {
     setSavingConfig(true);
     setMessage(null);
@@ -196,7 +219,10 @@ export default function AdminMembers() {
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-dark-elevated text-dark-muted">Not a member</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <button onClick={() => makeCoach(s.id, s.name)} disabled={busy} title="Promote to coach" className="text-xs font-bold text-[#0071BC] hover:underline disabled:opacity-50 mr-4">
+                          Make coach
+                        </button>
                         {active ? (
                           <button onClick={() => deactivate(s.id)} disabled={busy} className="text-xs font-bold text-error/70 hover:text-error disabled:opacity-50">
                             {busy ? "..." : "Remove"}

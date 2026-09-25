@@ -144,7 +144,11 @@ export default function SettingsModal({ onClose, onVerify }: Props) {
       setPassword("");
       refreshUserData();
     } catch (err: any) {
-      showError(err.message || "Failed to update security settings");
+      const m = err?.message || "Failed to update security settings";
+      const friendly = /password/i.test(m) && /(contain|least one|weak|character|strength|requirement)/i.test(m)
+        ? "Password too weak. Use at least 6 characters with an uppercase letter, a lowercase letter and a number."
+        : m;
+      showError(friendly);
     } finally {
       setLoading(false);
     }

@@ -132,7 +132,9 @@
       "Bash(cp __TRACKED_VAR__/5.png public/demo/sheets.png)",
       "Bash(cp __TRACKED_VAR__/6.png public/demo/practice.png)",
       "Bash(cp __TRACKED_VAR__/7.png public/demo/learn.png)",
-      "Bash(cp __TRACKED_VAR__/8.png public/demo/schedule.png)"
+      "Bash(cp __TRACKED_VAR__/8.png public/demo/schedule.png)",
+      "Bash(perl -CSD -i -pe 's/ — /, /g' lib/lessons.ts)",
+      "Bash(node -e \"const fs=require\\('fs'\\);let s=fs.readFileSync\\('lib/lessons.ts','utf8'\\);s=s.replace\\(/ ?\\\\u2014 ?/g,', '\\);fs.writeFileSync\\('lib/lessons.ts',s\\);\")"
     ]
   }
 }

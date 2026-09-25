@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useDialog } from "@/lib/DialogContext";
 
+// Turn Supabase's raw weak-password error (which lists a-z, A-Z, 0-9…) into a clean message.
+const prettyAuthError = (m?: string): string => {
+  const msg = m || "Something went wrong. Please try again.";
+  if (/password/i.test(msg) && /(contain|least one|weak|character|strength|requirement)/i.test(msg))
+    return "Password too weak. Use at least 6 characters with an uppercase letter, a lowercase letter and a number.";
+  return msg;
+};
+
 export default function ResetPasswordPage() {
   const router = useRouter();
   const { showSuccess } = useDialog();
@@ -62,7 +70,7 @@ export default function ResetPasswordPage() {
       });
 
       if (updateError) {
-        setError(updateError.message);
+        setError(prettyAuthError(updateError.message));
         setLoading(false);
         return;
       }

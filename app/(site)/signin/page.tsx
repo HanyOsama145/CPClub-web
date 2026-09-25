@@ -8,6 +8,15 @@ import { useDialog } from "@/lib/DialogContext";
 
 type Role = null | "coach" | "student";
 
+// Supabase's weak-password error dumps the raw character sets (a-z, A-Z, 0-9…).
+// Show a clean, human message instead.
+const prettyAuthError = (m?: string): string => {
+  const msg = m || "Something went wrong. Please try again.";
+  if (/password/i.test(msg) && /(contain|least one|weak|character|strength|requirement)/i.test(msg))
+    return "Password too weak. Use at least 6 characters with an uppercase letter, a lowercase letter and a number.";
+  return msg;
+};
+
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -74,7 +83,7 @@ function SignInForm() {
         });
 
         if (signUpError) {
-          setError(signUpError.message);
+          setError(prettyAuthError(signUpError.message));
           setLoading(false);
           setCaptchaToken("");
           turnstileRef.current?.reset();
@@ -122,7 +131,7 @@ function SignInForm() {
         router.push("/dashboard");
       }
     } catch (err: any) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(prettyAuthError(err.message));
       setLoading(false);
       setCaptchaToken("");
       turnstileRef.current?.reset();
