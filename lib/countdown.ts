@@ -12,6 +12,6 @@
 // ─────────────────────────────────────────────────────────────
 export const COUNTDOWN = {
   enabled: (process.env.NEXT_PUBLIC_COUNTDOWN_ENABLED ?? "true") !== "false",
-  targetISO: process.env.NEXT_PUBLIC_COUNTDOWN_TARGET || "2026-09-19T12:00:00+03:00",
+  targetISO: process.env.NEXT_PUBLIC_COUNTDOWN_TARGET || "2026-09-30T16:00:00+03:00",
   unlockSecret: process.env.NEXT_PUBLIC_COUNTDOWN_SECRET || "cpc-preview-2026",
 };
