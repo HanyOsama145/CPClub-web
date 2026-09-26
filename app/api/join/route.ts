@@ -7,7 +7,10 @@ const supabase = createClient(
 );
 
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
-const RATE_LIMIT = 5;
+// Many students share one public IP on campus WiFi, so this is a loose
+// abuse-only cap — the captcha is the real spam gate. 60/min per IP easily
+// covers a whole room registering at once without blocking legitimate students.
+const RATE_LIMIT = 60;
 const RATE_WINDOW = 60_000;
 
 function isRateLimited(ip: string): boolean {

@@ -25,16 +25,7 @@ export default function JoinForm() {
           You&apos;re on the list.
         </h3>
         <p className="mt-3 text-[14px] text-onyx/60 leading-relaxed max-w-[52ch]">
-          We&apos;ll reach out with next steps soon. In the meantime, warm up on{" "}
-          <a
-            href="https://codeforces.com/problemset"
-            className="underline underline-offset-2 hover:text-onyx transition-colors"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Codeforces Problemset
-          </a>{" "}
-          — rating 800–1300 is a great start.
+          We&apos;ll reach out with next steps soon. Keep an eye on your email.
         </p>
         <button
           onClick={() => setSubmitted(false)}
