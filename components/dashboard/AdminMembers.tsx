@@ -20,6 +20,7 @@ export default function AdminMembers() {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [config, setConfig] = useState<SeasonConfig>({ season: "", season_start: null, season_end: null });
+  const [staff, setStaff] = useState<Record<string, string>>({}); // user id -> role (coach/admin)
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "past" | "none">("all");
@@ -28,14 +29,20 @@ export default function AdminMembers() {
   const [message, setMessage] = useState<string | null>(null);
 
   const load = async () => {
-    const [{ data: s }, { data: m }, { data: c }] = await Promise.all([
+    const [{ data: s }, { data: m }, { data: c }, { data: u }] = await Promise.all([
       supabase.from("students").select("id, name, email, level, codeforces_handle, created_at").order("created_at", { ascending: false }),
       supabase.from("student_memberships").select("student_id, season, activated_at"),
       supabase.from("site_config").select("season, season_start, season_end").eq("id", 1).maybeSingle(),
+      supabase.from("users").select("id, role"),
     ]);
     setStudents((s as StudentRow[]) || []);
     setMemberships((m as Membership[]) || []);
     if (c) setConfig({ season: c.season || "", season_start: c.season_start, season_end: c.season_end });
+    // Map of anyone already in the users table (coach/admin) so we don't offer
+    // "Make coach" for someone who is already staff.
+    const staffMap: Record<string, string> = {};
+    for (const row of (u as { id: string; role: string }[]) || []) staffMap[row.id] = row.role;
+    setStaff(staffMap);
     setLoading(false);
   };
 
@@ -220,9 +227,15 @@ export default function AdminMembers() {
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <button onClick={() => makeCoach(s.id, s.name)} disabled={busy} title="Promote to coach" className="text-xs font-bold text-[#0071BC] hover:underline disabled:opacity-50 mr-4">
-                          Make coach
-                        </button>
+                        {staff[s.id] ? (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#0071BC]/15 text-[#0071BC] mr-4 capitalize" title="Already has a staff account">
+                            {staff[s.id] === "admin" ? "Admin" : "Coach"}
+                          </span>
+                        ) : (
+                          <button onClick={() => makeCoach(s.id, s.name)} disabled={busy} title="Promote to coach" className="text-xs font-bold text-[#0071BC] hover:underline disabled:opacity-50 mr-4">
+                            Make coach
+                          </button>
+                        )}
                         {active ? (
                           <button onClick={() => deactivate(s.id)} disabled={busy} className="text-xs font-bold text-error/70 hover:text-error disabled:opacity-50">
                             {busy ? "..." : "Remove"}

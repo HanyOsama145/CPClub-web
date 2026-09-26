@@ -4,12 +4,14 @@ import { useState, useRef } from "react";
 import Turnstile from "react-turnstile";
 
 type Level = "0" | "1" | "2" | "";
+type Participation = "new" | "returning" | "";
 
 export default function JoinForm() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [level, setLevel] = useState<Level>("");
+  const [participation, setParticipation] = useState<Participation>("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const turnstileRef = useRef<any>(null);
 
@@ -48,8 +50,18 @@ export default function JoinForm() {
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        setLoading(true);
         setError("");
+
+        if (!participation) {
+          setError("Please tell us if you're a new or returning participant.");
+          return;
+        }
+        if (!level) {
+          setError("Please choose the level you want to join.");
+          return;
+        }
+
+        setLoading(true);
 
         const form = e.currentTarget;
         const data = {
@@ -60,6 +72,7 @@ export default function JoinForm() {
           year: (form.elements.namedItem("year") as HTMLSelectElement).value,
           registration: (form.elements.namedItem("registration") as HTMLInputElement).value,
           level,
+          participation,
           captchaToken,
         };
 
@@ -70,11 +83,22 @@ export default function JoinForm() {
             body: JSON.stringify(data),
           });
 
-          if (!res.ok) throw new Error("Failed to submit");
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            // Surface the real reason the server gave (rate limit, captcha,
+            // registration closed, etc.) instead of a generic message.
+            setError(body?.error || "Something went wrong. Please try again.");
+            // The Turnstile token is single-use — reset the widget so the next
+            // attempt gets a fresh one.
+            setCaptchaToken(null);
+            turnstileRef.current?.reset?.();
+            return;
+          }
           setSubmitted(true);
         } catch {
-          setError("Something went wrong. Please try again.");
+          setError("Couldn't reach the server. Check your connection and try again.");
           setCaptchaToken(null);
+          turnstileRef.current?.reset?.();
         } finally {
           setLoading(false);
         }
@@ -128,6 +152,41 @@ export default function JoinForm() {
         placeholder="e.g. 20XXXXXX"
         mono
       />
+
+      {/* New vs Returning participant */}
+      <div>
+        <Label>
+          Have you joined CPClub before? <span className="text-coral">*</span>
+        </Label>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-1">
+          {[
+            { val: "new" as Participation, name: "New participant", sub: "First season with us" },
+            { val: "returning" as Participation, name: "Returning participant", sub: "I've joined before" },
+          ].map((p) => (
+            <button
+              key={p.val}
+              type="button"
+              onClick={() => setParticipation(p.val)}
+              className={[
+                "flex flex-col items-start px-4 py-3.5 border rounded-[4px] transition-all text-left",
+                participation === p.val
+                  ? "bg-indigo text-smoke border-indigo"
+                  : "bg-white border-onyx/15 text-onyx hover:border-onyx/30",
+              ].join(" ")}
+            >
+              <span className="text-[15px] font-bold tracking-tight">{p.name}</span>
+              <span
+                className={[
+                  "mono-label mt-0.5",
+                  participation === p.val ? "text-smoke/60" : "text-onyx/45",
+                ].join(" ")}
+              >
+                {p.sub}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Level Selection */}
       <div>

@@ -36,16 +36,21 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name, email, phone, college, year, registration, level, captchaToken } = body;
+    const { name, email, phone, college, year, registration, level, participation, captchaToken } = body;
 
 
 
     // Type + presence validation
-    if (!name || !email || !phone || !college || !year || !registration || !level ||
+    if (!name || !email || !phone || !college || !year || !registration || !level || !participation ||
         typeof name !== "string" || typeof email !== "string" || typeof phone !== "string" ||
         typeof college !== "string" || typeof year !== "string" || typeof registration !== "string" ||
-        typeof level !== "string") {
+        typeof level !== "string" || typeof participation !== "string") {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 });
+    }
+
+    // participation must be one of the known values
+    if (participation !== "new" && participation !== "returning") {
+      return NextResponse.json({ error: "Invalid participation type" }, { status: 400 });
     }
 
     // Length validation
@@ -92,6 +97,7 @@ export async function POST(req: NextRequest) {
       year: year.slice(0, 50),
       registration: registration.slice(0, 50),
       level: level.slice(0, 20),
+      participation,
     };
 
     // Send to Google Apps Script webhook with season info
