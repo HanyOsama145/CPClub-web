@@ -4,10 +4,21 @@ import { useMemo, useState } from "react";
 import { LEVEL_TOPICS, LESSONS } from "@/lib/lessons";
 import LessonPlayer from "./LessonPlayer";
 
+const levelNum = (l: string) => parseInt(l.replace(/\D/g, ""), 10) || 0;
+const firstReady = (lv: string) => (LEVEL_TOPICS[lv] || []).find((t) => LESSONS[t]) || null;
+
 export default function LearnHub({ level }: { level: string }) {
-  const topics = useMemo(() => LEVEL_TOPICS[level] || LEVEL_TOPICS["Level 0"], [level]);
-  const firstReady = topics.find((t) => LESSONS[t]) || null;
-  const [sel, setSel] = useState<string | null>(firstReady);
+  // Students see their own level plus every level below it (a Level 1 student can
+  // revisit Level 0). Levels above the highest one with lessons get everything.
+  const levels = useMemo(() => {
+    const mine = levelNum(level);
+    const open = Object.keys(LEVEL_TOPICS).filter((l) => levelNum(l) <= mine);
+    return open.length ? open : ["Level 0"];
+  }, [level]);
+  const [lv, setLv] = useState(levels[levels.length - 1]);
+  const topics = LEVEL_TOPICS[lv] || [];
+  const [sel, setSel] = useState<string | null>(firstReady(lv));
+  const pickLevel = (l: string) => { setLv(l); setSel(firstReady(l)); };
 
   return (
     <div className="space-y-5">
@@ -20,7 +31,23 @@ export default function LearnHub({ level }: { level: string }) {
         <p className="text-sm text-onyx/60 mt-0.5">Watch each topic run line-by-line — built for when you can&rsquo;t picture how it works.</p>
       </div>
 
-      {/* Topic chips — only this level's content */}
+      {/* Level switcher: own level plus the ones below it */}
+      {levels.length > 1 && (
+        <div className="inline-flex gap-1 p-1 rounded-xl bg-white border border-onyx/10">
+          {levels.map((l) => {
+            const on = lv === l;
+            return (
+              <button key={l} onClick={() => pickLevel(l)}
+                className={`px-3.5 py-1.5 rounded-lg text-[13px] font-bold transition-colors ${on ? "bg-[#0071BC] text-white" : "text-onyx/55 hover:text-[#0071BC]"}`}>
+                {l}
+                {levelNum(l) === levelNum(level) && <span className={`ml-1.5 text-[10px] font-bold uppercase tracking-wide ${on ? "text-white/70" : "text-onyx/35"}`}>yours</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Topic chips for the selected level */}
       <div className="flex flex-wrap gap-2">
         {topics.map((t) => {
           const ready = !!LESSONS[t];
@@ -45,7 +72,7 @@ export default function LearnHub({ level }: { level: string }) {
         ? <LessonPlayer lessons={LESSONS[sel]} />
         : (
           <div className="p-10 rounded-2xl bg-white border border-onyx/10 text-center">
-            <div className="text-[15px] font-bold text-onyx mb-1">Lessons for {level} are on the way</div>
+            <div className="text-[15px] font-bold text-onyx mb-1">Lessons for {lv} are on the way</div>
             <p className="text-[13px] text-onyx/55">Animated walkthroughs for these topics are being added. Check back soon.</p>
           </div>
         )}

@@ -240,18 +240,18 @@ export default function AdminMembers() {
                       <td className="px-5 py-3.5 hidden lg:table-cell text-xs text-dark-muted">{seasons.length ? seasons.join(", ") : "—"}</td>
                       <td className="px-5 py-3.5">
                         {active ? (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-success/15 text-success">Active · {config.season}</span>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap bg-success/15 text-success">Active · {config.season}</span>
                         ) : seasons.length === 1 && seasons[0] === OLD_MEMBER ? (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#0071BC]/15 text-[#0071BC]">Old member</span>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap bg-[#0071BC]/15 text-[#0071BC]">Old member</span>
                         ) : seasons.length > 0 ? (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-warning/15 text-warning">Past member</span>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap bg-warning/15 text-warning">Past member</span>
                         ) : (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-dark-elevated text-dark-muted">Not a member</span>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap bg-dark-elevated text-dark-muted">Not a member</span>
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         {staff[s.id] ? (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#0071BC]/15 text-[#0071BC] mr-4 capitalize" title="Already has a staff account">
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap bg-[#0071BC]/15 text-[#0071BC] mr-4 capitalize" title="Already has a staff account">
                             {staff[s.id] === "admin" ? "Admin" : "Coach"}
                           </span>
                         ) : (
