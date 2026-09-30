@@ -74,6 +74,30 @@ export default function AdminMembers() {
     setMemberships(prev => prev.filter(m => !(m.student_id === studentId && m.season === config.season)));
   };
 
+  const [pay, setPay] = useState({ name: "", email: "", level: "1" });
+  const [sendingPay, setSendingPay] = useState(false);
+  const sendPaymentEmail = async () => {
+    if (!pay.name.trim() || !pay.email.trim()) { setMessage("Enter the student's name and email first."); return; }
+    if (!confirm(`Send the payment email to ${pay.name} (${pay.email}) for Level ${pay.level}?`)) return;
+    setSendingPay(true); setMessage(null);
+    try {
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      const res = await fetch("/api/admin/payment-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(pay),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || "Failed");
+      setMessage(`Payment email sent to ${pay.email}.`);
+      setPay({ name: "", email: "", level: pay.level });
+    } catch (e: any) {
+      setMessage("Could not send: " + (e?.message || "error"));
+    } finally {
+      setSendingPay(false);
+    }
+  };
+
   const markOld = async (studentId: string) => {
     setBusyId(studentId);
     const { error } = await supabase.from("student_memberships").insert({ student_id: studentId, season: OLD_MEMBER, activated_by: user?.id ?? null });
@@ -177,6 +201,32 @@ export default function AdminMembers() {
           </div>
           <button onClick={saveConfig} disabled={savingConfig} className="bg-primary text-white py-2.5 rounded-xl font-bold hover:bg-primary-dark disabled:opacity-50 transition-colors">
             {savingConfig ? "Saving..." : "Save season"}
+          </button>
+        </div>
+      </div>
+
+      {/* Payment email for Level 1/2 applicants who passed the qualification contest */}
+      <div className="glass-card border border-dark-border/40 p-6 rounded-2xl">
+        <h2 className="text-lg font-bold text-white mb-1">Passed the qualification contest</h2>
+        <p className="text-sm text-dark-muted mb-4">Sends the 1,200 EGP fee and the AAST student portal payment steps to a Level 1 or 2 applicant who passed.</p>
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_140px_auto] gap-3 items-end">
+          <div>
+            <label className="block text-xs text-dark-muted mb-1.5">Name</label>
+            <input className={inputCls} value={pay.name} onChange={e => setPay({ ...pay, name: e.target.value })} placeholder="Omar Sherif" />
+          </div>
+          <div>
+            <label className="block text-xs text-dark-muted mb-1.5">Email</label>
+            <input type="email" className={inputCls} value={pay.email} onChange={e => setPay({ ...pay, email: e.target.value })} placeholder="omar@email.com" />
+          </div>
+          <div>
+            <label className="block text-xs text-dark-muted mb-1.5">Level</label>
+            <select className={inputCls} value={pay.level} onChange={e => setPay({ ...pay, level: e.target.value })}>
+              <option value="1">Level 1</option>
+              <option value="2">Level 2</option>
+            </select>
+          </div>
+          <button onClick={sendPaymentEmail} disabled={sendingPay} className="bg-primary text-white py-2.5 px-5 rounded-xl font-bold hover:bg-primary-dark disabled:opacity-50 transition-colors whitespace-nowrap">
+            {sendingPay ? "Sending..." : "Send payment email"}
           </button>
         </div>
       </div>

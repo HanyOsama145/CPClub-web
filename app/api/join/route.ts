@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { Resend } from "resend";
+import { registrationEmail } from "@/lib/registrationEmails";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -54,6 +56,10 @@ export async function POST(req: NextRequest) {
     // participation must be one of the known values
     if (participation !== "new" && participation !== "returning") {
       return NextResponse.json({ error: "Invalid participation type" }, { status: 400 });
+    }
+
+    if (level !== "0" && level !== "1" && level !== "2") {
+      return NextResponse.json({ error: "Invalid level" }, { status: 400 });
     }
 
     // Length validation
@@ -124,7 +130,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ success: true });
+    // Confirmation email. The registration is already saved, so a failed email
+    // is logged but never turns the submission into an error.
+    let emailed = false;
+    if (process.env.RESEND_API_KEY) {
+      try {
+        const msg = registrationEmail({ name: data.name, level: data.level, participation: data.participation });
+        const { error: mailErr } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+          from: "CPClub <notifications@cpclub.dev>",
+          to: data.email,
+          replyTo: "cpclub@aast.edu",
+          subject: msg.subject,
+          html: msg.html,
+          text: msg.text,
+        });
+        if (mailErr) console.error("Join confirmation email failed:", mailErr);
+        else emailed = true;
+      } catch (e) {
+        console.error("Join confirmation email failed:", e);
+      }
+    }
+
+    return NextResponse.json({ success: true, emailed });
   } catch (error) {
     console.error("Join form error:", error);
     return NextResponse.json({ error: "Failed to submit" }, { status: 500 });

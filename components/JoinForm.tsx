@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import Turnstile from "react-turnstile";
+import { FEE_EGP } from "@/lib/registrationEmails";
 
 type Level = "0" | "1" | "2" | "";
 type Participation = "new" | "returning" | "";
@@ -12,23 +13,27 @@ export default function JoinForm() {
   const [error, setError] = useState("");
   const [level, setLevel] = useState<Level>("");
   const [participation, setParticipation] = useState<Participation>("");
+  const [feeAck, setFeeAck] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const turnstileRef = useRef<any>(null);
 
   if (submitted) {
+    const qualifier = level === "1" || level === "2";
     return (
       <div className="border border-onyx/15 p-8 md:p-10 rounded-[6px] bg-white">
         <div className="mono-label text-green-700 inline-block bg-green/30 px-1.5 py-0.5">
           AC · APPLICATION RECEIVED
         </div>
         <h3 className="mt-6 text-[clamp(24px,3vw,36px)] font-black tracking-tight">
-          You&apos;re on the list.
+          Your submission has been recorded.
         </h3>
         <p className="mt-3 text-[14px] text-onyx/60 leading-relaxed max-w-[52ch]">
-          We&apos;ll reach out with next steps soon. Keep an eye on your email.
+          {qualifier
+            ? <>We sent a confirmation to your email. Level {level} starts with a qualification contest, and we&apos;ll email you the details soon.</>
+            : <>We sent a confirmation to your email with the next steps.</>}
         </p>
         <button
-          onClick={() => setSubmitted(false)}
+          onClick={() => { setSubmitted(false); setFeeAck(false); }}
           className="mt-8 mono-label text-onyx/50 hover:text-onyx transition-colors"
         >
           ← SUBMIT ANOTHER
@@ -49,6 +54,10 @@ export default function JoinForm() {
         }
         if (!level) {
           setError("Please choose the level you want to join.");
+          return;
+        }
+        if (!feeAck) {
+          setError(`Please confirm you've read the ${FEE_EGP} EGP registration fee.`);
           return;
         }
 
@@ -216,17 +225,30 @@ export default function JoinForm() {
           ))}
         </div>
 
-        {/* Qualification notice for Level 1 & 2 */}
-        {(level === "1" || level === "2") && (
-          <div className="mt-3 px-4 py-3 bg-coral/10 border border-coral/20 rounded-[4px]">
-            <p className="text-[13px] text-onyx/70 leading-relaxed">
-              <span className="font-bold text-coral">Note:</span> Level {level}{" "}
-              requires a qualification contest to make sure this level is
-              suitable for you. Details will be shared after your application.
-            </p>
-          </div>
-        )}
+      </div>
 
+      {/* Registration fee: wording depends on the level (1 and 2 qualify first) */}
+      <div className="px-4 py-4 bg-coral/10 border border-coral/25 rounded-[4px]">
+        <div className="flex items-baseline justify-between gap-3 flex-wrap">
+          <span className="mono-label text-coral">Registration fee</span>
+          <span className="text-[20px] font-black tracking-tight text-onyx">{FEE_EGP} EGP <span className="text-[13px] font-medium text-onyx/55">/ full term</span></span>
+        </div>
+        <p className="mt-2 text-[13px] text-onyx/70 leading-relaxed">
+          {level === "1" || level === "2"
+            ? <>Level {level} starts with a qualification contest to make sure the level fits you. You pay the fee only after you pass; we&apos;ll email you the steps.</>
+            : <>Paid through the AAST student portal (Invoices). We&apos;ll email you the payment steps after you register.</>}
+        </p>
+        <label className="mt-3 flex items-start gap-2.5 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={feeAck}
+            onChange={(e) => setFeeAck(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-[#161B39] cursor-pointer shrink-0"
+          />
+          <span className="text-[13px] text-onyx/80 leading-snug">
+            I understand the registration fee is {FEE_EGP} EGP for the full term.
+          </span>
+        </label>
       </div>
 
       {/* Hidden input for level */}
