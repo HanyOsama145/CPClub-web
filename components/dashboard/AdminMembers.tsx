@@ -15,6 +15,10 @@ type StudentRow = {
 type Membership = { student_id: string; season: string; activated_at: string };
 type SeasonConfig = { season: string; season_start: string | null; season_end: string | null };
 
+// Membership label for people who were in the club before the website existed and
+// only signed up now. It counts as a past season, so they aren't treated as new.
+const OLD_MEMBER = "Old member";
+
 export default function AdminMembers() {
   const { user } = useAuth();
   const [students, setStudents] = useState<StudentRow[]>([]);
@@ -68,6 +72,23 @@ export default function AdminMembers() {
     setBusyId(null);
     if (error) { setMessage("Could not remove: " + error.message); return; }
     setMemberships(prev => prev.filter(m => !(m.student_id === studentId && m.season === config.season)));
+  };
+
+  const markOld = async (studentId: string) => {
+    setBusyId(studentId);
+    const { error } = await supabase.from("student_memberships").insert({ student_id: studentId, season: OLD_MEMBER, activated_by: user?.id ?? null });
+    setBusyId(null);
+    if (error) { setMessage("Could not mark as old member: " + error.message); return; }
+    setMemberships(prev => [...prev, { student_id: studentId, season: OLD_MEMBER, activated_at: new Date().toISOString() }]);
+  };
+
+  const unmarkOld = async (studentId: string) => {
+    if (!confirm("Remove the old member mark? They'll be treated as a new student again.")) return;
+    setBusyId(studentId);
+    const { error } = await supabase.from("student_memberships").delete().eq("student_id", studentId).eq("season", OLD_MEMBER);
+    setBusyId(null);
+    if (error) { setMessage("Could not remove the mark: " + error.message); return; }
+    setMemberships(prev => prev.filter(m => !(m.student_id === studentId && m.season === OLD_MEMBER)));
   };
 
   // Promote a student to coach (server-side, admin-only). They move to the users table.
@@ -220,6 +241,8 @@ export default function AdminMembers() {
                       <td className="px-5 py-3.5">
                         {active ? (
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-success/15 text-success">Active · {config.season}</span>
+                        ) : seasons.length === 1 && seasons[0] === OLD_MEMBER ? (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#0071BC]/15 text-[#0071BC]">Old member</span>
                         ) : seasons.length > 0 ? (
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-warning/15 text-warning">Past member</span>
                         ) : (
@@ -236,6 +259,15 @@ export default function AdminMembers() {
                             Make coach
                           </button>
                         )}
+                        {seasons.length === 0 ? (
+                          <button onClick={() => markOld(s.id)} disabled={busy} title="They were in the club before the website" className="text-xs font-bold text-dark-muted hover:text-dark-text hover:underline disabled:opacity-50 mr-4">
+                            Mark as old member
+                          </button>
+                        ) : seasons.includes(OLD_MEMBER) && !active ? (
+                          <button onClick={() => unmarkOld(s.id)} disabled={busy} title="Remove the old member mark" className="text-xs font-bold text-dark-muted hover:text-dark-text hover:underline disabled:opacity-50 mr-4">
+                            Undo old member
+                          </button>
+                        ) : null}
                         {active ? (
                           <button onClick={() => deactivate(s.id)} disabled={busy} className="text-xs font-bold text-error/70 hover:text-error disabled:opacity-50">
                             {busy ? "..." : "Remove"}
