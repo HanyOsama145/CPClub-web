@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/AuthContext";
+import { FEE_EGP } from "@/lib/registrationEmails";
 
 type StudentRow = {
   id: string;
@@ -208,7 +209,7 @@ export default function AdminMembers() {
       {/* Payment email for Level 1/2 applicants who passed the qualification contest */}
       <div className="glass-card border border-dark-border/40 p-6 rounded-2xl">
         <h2 className="text-lg font-bold text-white mb-1">Passed the qualification contest</h2>
-        <p className="text-sm text-dark-muted mb-4">Sends the 1,200 EGP fee and the AAST student portal payment steps to a Level 1 or 2 applicant who passed.</p>
+        <p className="text-sm text-dark-muted mb-4">Sends the {FEE_EGP} EGP fee and the AAST student portal payment steps to a Level 1 or 2 applicant who passed.</p>
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_140px_auto] gap-3 items-end">
           <div>
             <label className="block text-xs text-dark-muted mb-1.5">Name</label>

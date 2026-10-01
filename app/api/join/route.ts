@@ -121,11 +121,18 @@ export async function POST(req: NextRequest) {
       }),
     });
 
-    // VULNERABILITY FIX: Ensure error response doesn't leak sensitive sheet structure info
-    if (!sheetResponse.ok) {
-      console.error("Google Sheets Webhook Failed", await sheetResponse.text());
+    // Apps Script answers HTTP 200 even when it fails (wrong secret, lock timeout,
+    // or a script error page), so only an explicit {"success": true} counts as
+    // saved. Anything else is reported as a failure so the student retries
+    // instead of being told they're registered when no row was written.
+    // The error response stays generic so it doesn't leak sheet details.
+    const sheetRaw = await sheetResponse.text();
+    let sheetResult: { success?: boolean } | null = null;
+    try { sheetResult = JSON.parse(sheetRaw); } catch { /* not JSON: script error page */ }
+    if (!sheetResponse.ok || sheetResult?.success !== true) {
+      console.error("Google Sheets Webhook Failed", sheetResponse.status, sheetRaw.slice(0, 500));
       return NextResponse.json(
-        { error: "Failed to process registration. Please try again later." },
+        { error: "We couldn't save your registration. Please try again in a minute." },
         { status: 500 }
       );
     }

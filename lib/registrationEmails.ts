@@ -10,7 +10,7 @@ const PAY_IMG = `${SITE}/email/pay-invoices.png`;
 // WhatsApp community invite link (chat.whatsapp.com/...). Leave empty to hide the section.
 export const WHATSAPP_URL = "https://chat.whatsapp.com/JdHXtPAjj3L1ax2RjxE8Lq";
 
-export const FEE_EGP = "1,200";
+export const FEE_EGP = "2,000";
 
 const LEVEL_NAME: Record<string, string> = {
   "0": "Level 0 (Newcomer)",
