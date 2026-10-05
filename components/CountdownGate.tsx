@@ -21,7 +21,9 @@ export default function CountdownGate({ children }: { children: React.ReactNode 
   const { enabled, targetISO, unlockSecret } = COUNTDOWN;
   const target = useMemo(() => new Date(targetISO).getTime(), [targetISO]);
 
-  const [unlocked, setUnlocked] = useState(false);
+  // When the gate is off, start unlocked so the very first render (including the
+  // server HTML) is the real site, with no flash of the countdown.
+  const [unlocked, setUnlocked] = useState(!enabled);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [soundOn, setSoundOn] = useState(false);
 
