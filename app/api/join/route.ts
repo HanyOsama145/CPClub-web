@@ -62,6 +62,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid level" }, { status: 400 });
     }
 
+    // Per-level closing (Admin → Settings). Enforced here too, not just by the
+    // disabled button, so an old tab or a crafted request can't get through.
+    if (Array.isArray(config.closed_levels) && config.closed_levels.includes(level)) {
+      return NextResponse.json({ error: `Registration for Level ${level} is closed.` }, { status: 403 });
+    }
+
     // Length validation
     if (name.length > 200 || email.length > 200 || phone.length > 30 ||
         college.length > 200 || year.length > 50 || registration.length > 50 || level.length > 20) {

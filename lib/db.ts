@@ -68,6 +68,8 @@ export interface SiteConfig {
   id: number;
   registration_open: boolean;
   season: string;
+  /** Levels ("0", "1", "2") whose registration is closed on the Join form. */
+  closed_levels?: string[];
 }
 
 export interface Registration {

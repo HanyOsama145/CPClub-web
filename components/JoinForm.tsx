@@ -7,7 +7,7 @@ import { FEE_EGP } from "@/lib/registrationEmails";
 type Level = "0" | "1" | "2" | "";
 type Participation = "new" | "returning" | "";
 
-export default function JoinForm() {
+export default function JoinForm({ closedLevels = [] }: { closedLevels?: string[] }) {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -198,31 +198,37 @@ export default function JoinForm() {
             { val: "0" as Level, name: "Level 0", sub: "Newcomer" },
             { val: "1" as Level, name: "Level 1", sub: "Intermediate" },
             { val: "2" as Level, name: "Level 2", sub: "Advanced" },
-          ].map((l) => (
-            <button
-              key={l.val}
-              type="button"
-              onClick={() => setLevel(l.val)}
-              className={[
-                "flex flex-col items-start px-4 py-3.5 border rounded-[4px] transition-all text-left",
-                level === l.val
-                  ? "bg-indigo text-smoke border-indigo"
-                  : "bg-white border-onyx/15 text-onyx hover:border-onyx/30",
-              ].join(" ")}
-            >
-              <span className="text-[15px] font-bold tracking-tight">
-                {l.name}
-              </span>
-              <span
+          ].map((l) => {
+            const closed = closedLevels.includes(l.val);
+            return (
+              <button
+                key={l.val}
+                type="button"
+                disabled={closed}
+                onClick={() => !closed && setLevel(l.val)}
                 className={[
-                  "mono-label mt-0.5",
-                  level === l.val ? "text-smoke/60" : "text-onyx/45",
+                  "flex flex-col items-start px-4 py-3.5 border rounded-[4px] transition-all text-left",
+                  closed
+                    ? "bg-onyx/[0.03] border-onyx/10 text-onyx/35 cursor-not-allowed"
+                    : level === l.val
+                      ? "bg-indigo text-smoke border-indigo"
+                      : "bg-white border-onyx/15 text-onyx hover:border-onyx/30",
                 ].join(" ")}
               >
-                {l.sub}
-              </span>
-            </button>
-          ))}
+                <span className="text-[15px] font-bold tracking-tight">
+                  {l.name}
+                </span>
+                <span
+                  className={[
+                    "mono-label mt-0.5",
+                    closed ? "text-coral/70" : level === l.val ? "text-smoke/60" : "text-onyx/45",
+                  ].join(" ")}
+                >
+                  {closed ? "Closed" : l.sub}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
       </div>

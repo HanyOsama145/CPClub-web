@@ -81,6 +81,24 @@ export default function AdminSettings() {
     setUpdating(false);
   };
 
+  const handleToggleLevel = async (lv: string) => {
+    if (!config) return;
+    const closed = config.closed_levels || [];
+    const nowClosed = !closed.includes(lv);
+    setUpdating(true);
+    setMessage(null);
+    try {
+      const updated = await updateSiteConfig({ closed_levels: nowClosed ? [...closed, lv].sort() : closed.filter((x) => x !== lv) });
+      if (updated) {
+        setConfig(updated);
+        setMessage({ type: "success", text: `Level ${lv} registration is now ${nowClosed ? "CLOSED" : "OPEN"}` });
+      }
+    } catch {
+      setMessage({ type: "error", text: `Failed to update Level ${lv}.` });
+    }
+    setUpdating(false);
+  };
+
   const handleUpdateSeason = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!config) return;
@@ -154,6 +172,36 @@ export default function AdminSettings() {
                 }`}
               />
             </button>
+          </div>
+
+          {/* Per-level registration */}
+          <div className="p-5 border border-dark-border/40 rounded-xl bg-dark-elevated/30">
+            <div className="font-semibold text-sm text-dark-text">Registration by level</div>
+            <div className="text-xs text-dark-muted mt-1 mb-4">
+              Close a level when it&apos;s full. Closed levels show as &ldquo;Closed&rdquo; on the Join form and can&apos;t be submitted.
+              {!config.registration_open && " Registration is closed overall right now, so the form is hidden anyway."}
+            </div>
+            <div className="space-y-3">
+              {["0", "1", "2"].map((lv) => {
+                const open = !(config.closed_levels || []).includes(lv);
+                return (
+                  <div key={lv} className="flex items-center justify-between">
+                    <div className="text-sm text-dark-text">
+                      Level {lv}
+                      <span className={`ml-2 text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${open ? "bg-success/15 text-success" : "bg-error/15 text-error"}`}>{open ? "Open" : "Closed"}</span>
+                    </div>
+                    <button
+                      onClick={() => handleToggleLevel(lv)}
+                      disabled={updating}
+                      aria-label={`${open ? "Close" : "Open"} Level ${lv} registration`}
+                      className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none ${open ? "bg-primary" : "bg-dark-border/60"} ${updating ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                    >
+                      <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${open ? "translate-x-6" : "translate-x-1"}`} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Notify the waitlist when registration is open */}

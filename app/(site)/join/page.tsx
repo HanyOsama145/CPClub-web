@@ -10,8 +10,10 @@ const supabase = createClient(
 );
 
 export default async function JoinPage() {
-  const { data } = await supabase.from("site_config").select("registration_open").eq("id", 1).single();
-  const open = data?.registration_open ?? false;
+  const { data } = await supabase.from("site_config").select("registration_open, closed_levels").eq("id", 1).single();
+  const closedLevels: string[] = data?.closed_levels ?? [];
+  // If every level is closed, treat registration as closed overall.
+  const open = (data?.registration_open ?? false) && ["0", "1", "2"].some((l) => !closedLevels.includes(l));
 
   return (
     <>
@@ -90,7 +92,7 @@ export default async function JoinPage() {
                     Registration Form
                   </div>
                   <div className="border border-onyx/10 rounded-[6px] bg-white p-6 md:p-8">
-                    <JoinForm />
+                    <JoinForm closedLevels={closedLevels} />
                   </div>
                 </>
               ) : (
