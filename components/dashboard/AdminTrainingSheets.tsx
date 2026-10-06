@@ -51,6 +51,11 @@ export default function AdminTrainingSheets() {
     setError("");
 
     try {
+      // Tag new sheets with the current season. Students only see sheets of a
+      // season they're a member of, so a sheet without one is hidden from all.
+      const { data: cfg } = await supabase.from("site_config").select("season").eq("id", 1).maybeSingle();
+      const season: string | null = cfg?.season || null;
+
       if (addMode === "htmlSync") {
         if (!selectedSheetId) throw new Error("Please select a sheet to sync.");
         if (!htmlContent) throw new Error("Please paste the HTML content.");
@@ -182,7 +187,8 @@ export default function AdminTrainingSheets() {
             vjudge_contest_id: platform === "vjudge" && contestId ? contestId : null,
             // Private-group contests need asManager during sync — detect by URL.
             cf_group: platform === "codeforces" && /\/group\//.test(link || ""),
-            deadline: deadline ? new Date(deadline).toISOString() : null
+            deadline: deadline ? new Date(deadline).toISOString() : null,
+            season,
           });
 
         if (insertError) throw insertError;
@@ -242,7 +248,8 @@ export default function AdminTrainingSheets() {
             codeforces_contest_id: platform === "codeforces" ? id : null,
             vjudge_contest_id: platform === "vjudge" ? id : null,
             cf_group: platform === "codeforces" && /\/group\//.test(link || ""),
-            deadline: deadline ? new Date(deadline).toISOString() : null
+            deadline: deadline ? new Date(deadline).toISOString() : null,
+            season,
           });
         }
 

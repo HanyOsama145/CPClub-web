@@ -67,11 +67,11 @@ export default function AdminMembers() {
   };
 
   const deactivate = async (studentId: string) => {
-    if (!confirm("Remove this student's membership for the current season?")) return;
+    if (!confirm("Deactivate this student for the current season? Their account, progress and past seasons are kept, and you can activate them again any time.")) return;
     setBusyId(studentId);
     const { error } = await supabase.from("student_memberships").delete().eq("student_id", studentId).eq("season", config.season);
     setBusyId(null);
-    if (error) { setMessage("Could not remove: " + error.message); return; }
+    if (error) { setMessage("Could not deactivate: " + error.message); return; }
     setMemberships(prev => prev.filter(m => !(m.student_id === studentId && m.season === config.season)));
   };
 
@@ -321,7 +321,7 @@ export default function AdminMembers() {
                         ) : null}
                         {active ? (
                           <button onClick={() => deactivate(s.id)} disabled={busy} className="text-xs font-bold text-error/70 hover:text-error disabled:opacity-50">
-                            {busy ? "..." : "Remove"}
+                            {busy ? "..." : "Deactivate"}
                           </button>
                         ) : (
                           <button onClick={() => activate(s.id)} disabled={busy || !config.season} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-primary text-white hover:bg-primary-dark disabled:opacity-50">
