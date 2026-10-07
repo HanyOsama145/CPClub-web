@@ -1,14 +1,14 @@
 // Shared VJudge access for server routes.
 //
-// VJudge sits behind Cloudflare and blocks requests from Vercel's servers
-// (it returns an HTML challenge page instead of JSON). So we fetch VJudge
-// through the club's Google Apps Script (GOOGLE_SHEET_WEBHOOK), which runs on
-// Google's servers. The script's doGet() only fetches allow-listed VJudge
-// URLs and needs the shared secret. Requests go to doGet, never doPost, so an
-// older script without the proxy just refuses them and can't write a sheet row.
-// If the proxy isn't available we try VJudge directly as a fallback.
+// VJudge sits behind Cloudflare and blocks requests from datacenter servers
+// (Vercel's and Google's both get a "Just a moment..." challenge). So we fetch
+// VJudge through the club's Cloudflare Worker ("vjudge-proxy"), which runs
+// inside Cloudflare's network and gets real data. The Worker only fetches
+// allow-listed VJudge status/ranking URLs and requires the shared secret (the
+// same value as GOOGLE_SHEET_SECRET). If the Worker is unavailable we try
+// VJudge directly as a fallback.
 
-const PROXY_URL = process.env.VJUDGE_PROXY_URL || process.env.GOOGLE_SHEET_WEBHOOK;
+const PROXY_URL = process.env.VJUDGE_PROXY_URL || "https://vjudge-proxy.hanyosama13-com.workers.dev";
 const PROXY_SECRET = process.env.VJUDGE_PROXY_SECRET || process.env.GOOGLE_SHEET_SECRET;
 
 export const VJUDGE_HEADERS: Record<string, string> = {
