@@ -8,8 +8,30 @@
 // same value as GOOGLE_SHEET_SECRET). If the Worker is unavailable we try
 // VJudge directly as a fallback.
 
-const PROXY_URL = process.env.VJUDGE_PROXY_URL || "https://vjudge-proxy.hanyosama13-com.workers.dev";
-const PROXY_SECRET = process.env.VJUDGE_PROXY_SECRET || process.env.GOOGLE_SHEET_SECRET;
+const PROXY_URL = (process.env.VJUDGE_PROXY_URL || "https://vjudge-proxy.hanyosama13-com.workers.dev").trim();
+// Trimmed: a stray space or newline pasted into the Vercel setting would
+// otherwise make every request "Unauthorized".
+const PROXY_SECRET = (process.env.VJUDGE_PROXY_SECRET || process.env.GOOGLE_SHEET_SECRET || "").trim() || undefined;
+
+/** For the admin check page: what the server sees, without revealing the secret. */
+export async function diagnoseVjudge() {
+  const source = process.env.VJUDGE_PROXY_SECRET ? "VJUDGE_PROXY_SECRET" : process.env.GOOGLE_SHEET_SECRET ? "GOOGLE_SHEET_SECRET (fallback)" : "none";
+  const raw = process.env.VJUDGE_PROXY_SECRET || process.env.GOOGLE_SHEET_SECRET || "";
+  const sample = "https://vjudge.net/contest/rank/single/856365";
+  const attempt = async (fn: () => Promise<any>) => {
+    try { const j = await fn(); return { ok: true, title: j?.title ?? null }; }
+    catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+  };
+  return {
+    proxyUrl: PROXY_URL,
+    secretSource: source,
+    secretLength: raw.length,
+    secretHadExtraSpaces: raw.length !== raw.trim().length,
+    secretStartsWith: PROXY_SECRET ? PROXY_SECRET.slice(0, 4) + "…" : null,
+    viaWorker: await attempt(() => viaProxy(sample)),
+    direct: await attempt(() => direct(sample)),
+  };
+}
 
 export const VJUDGE_HEADERS: Record<string, string> = {
   accept: "application/json, text/plain, */*",
