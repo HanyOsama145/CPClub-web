@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { vjFetchJson, VJudgeBlockedError } from "@/lib/vjudge";
 
 // Proves a student owns a Codeforces / VJudge account:
 //   start  -> we record a challenge (a specific problem + timestamp)
@@ -91,8 +92,7 @@ async function cfSubmittedSince(handle: string, sinceMs: number): Promise<boolea
 
 async function vjSubmittedSince(handle: string, sinceMs: number): Promise<boolean> {
   const c = CHALLENGES.vjudge;
-  const r = await fetch(`https://vjudge.net/status/data?draw=1&start=0&length=30&un=${encodeURIComponent(handle)}`, { headers: HEADERS });
-  const j = await r.json();
+  const j = await vjFetchJson(`https://vjudge.net/status/data?draw=1&start=0&length=30&un=${encodeURIComponent(handle)}`);
   const rows: any[] = Array.isArray(j?.data) ? j.data : [];
   const probRe = new RegExp(`\\b${c.probNum}\\b`, "i");
   return rows.some(row => {
@@ -155,9 +155,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ verified: false, expired: true, message: "That challenge expired — start again." }, { status: 410 });
     }
 
-    const found = platform === "codeforces"
-      ? await cfSubmittedSince(row.handle, startedMs)
-      : await vjSubmittedSince(row.handle, startedMs);
+    let found: boolean;
+    try {
+      found = platform === "codeforces"
+        ? await cfSubmittedSince(row.handle, startedMs)
+        : await vjSubmittedSince(row.handle, startedMs);
+    } catch (e) {
+      // VJudge sometimes blocks our server. Say so, so the student retries
+      // (their challenge stays open) instead of seeing a generic error.
+      if (e instanceof VJudgeBlockedError) {
+        console.error("verify-handle: VJudge blocked the request:", e.message);
+        return NextResponse.json({ verified: false, message: "VJudge isn't answering our server right now. Your submission still counts, so wait a minute and press Check again." }, { status: 503 });
+      }
+      throw e;
+    }
 
     if (!found) {
       return NextResponse.json({ verified: false, message: "No submission found yet. Submit anything to the problem, wait a few seconds, then check again." });

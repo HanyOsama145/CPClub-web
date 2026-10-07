@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { computeAndAwardForStudent } from "@/lib/achievements";
+import { vjFetchJson } from "@/lib/vjudge";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -47,24 +48,26 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // 1. Fetch all students who have a Codeforces handle
-    const { data: students, error: studentsError } = await supabase
+    // 1. Fetch all students with a Codeforces OR a VJudge handle (Level 1/2
+    //    students often only use VJudge).
+    const { data: allStudents, error: studentsError } = await supabase
       .from("students")
-      .select("id, codeforces_handle, vjudge_handle, points")
-      .not("codeforces_handle", "is", null)
-      .neq("codeforces_handle", "");
+      .select("id, codeforces_handle, vjudge_handle, points");
 
     if (studentsError) throw studentsError;
-    if (!students || students.length === 0) {
+    const students = (allStudents || [])
+      .map(s => ({ ...s, codeforces_handle: s.codeforces_handle?.trim() || null, vjudge_handle: s.vjudge_handle?.trim() || null }))
+      .filter(s => s.codeforces_handle || s.vjudge_handle);
+    if (students.length === 0) {
       return NextResponse.json({ message: "No students to sync" });
     }
 
-    const handles = students.map(s => s.codeforces_handle).join(";");
+    const handles = students.filter(s => s.codeforces_handle).map(s => s.codeforces_handle).join(";");
 
     // 2. Fetch User Ratings & Info
-    const userInfoUrl = generateCFAuthUrl("user.info", { handles });
-    const userRes = await fetch(userInfoUrl);
-    const userData = await userRes.json();
+    const userData = handles
+      ? await (await fetch(generateCFAuthUrl("user.info", { handles }))).json()
+      : { status: "SKIPPED" };
 
     if (userData.status === "OK") {
       for (const cfUser of userData.result) {
@@ -84,14 +87,12 @@ export async function GET(request: Request) {
     const todayStr = new Date().toISOString().split('T')[0];
 
     for (const student of students) {
-      if (!student.codeforces_handle) continue;
-
       try {
         let cfSolvedToday = 0;
         let vjSolvedToday = 0;
 
         // --- Codeforces ---
-        try {
+        if (student.codeforces_handle) try {
           const statusUrl = generateCFAuthUrl("user.status", { handle: student.codeforces_handle, from: "1", count: "100" });
           const statusRes = await fetch(statusUrl);
           const statusData = await statusRes.json();
@@ -109,13 +110,10 @@ export async function GET(request: Request) {
 
         // --- VJudge ---
         try {
-          // In sync-stats, we might only have codeforces_handle if we didn't query vjudge_handle
-          // Let's assume vjudge_handle might be null since we only selected codeforces_handle at the top of the file
-          // Wait, we need to query vjudge_handle at the top. Let's fallback to codeforces_handle if vjudge_handle is undefined.
-          const vjHandle = (student as any).vjudge_handle || student.codeforces_handle;
-          const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${vjHandle}`;
-          const vjRes = await fetch(vjStatusUrl);
-          const vjData = await vjRes.json();
+          // Their VJudge username, or their CF handle (many reuse it on VJudge).
+          const vjHandle = (student.vjudge_handle || student.codeforces_handle)!;
+          const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${encodeURIComponent(vjHandle)}`;
+          const vjData = await vjFetchJson(vjStatusUrl);
           
           if (vjData && vjData.data) {
             const todayVjSubmissions = vjData.data.filter((sub: any) => {
@@ -222,8 +220,7 @@ export async function GET(request: Request) {
         } else if (sheet.vjudge_contest_id) {
           try {
             const vjUrl = `https://vjudge.net/contest/rank/single/${sheet.vjudge_contest_id}`;
-            const vjRes = await fetch(vjUrl);
-            const vjData = await vjRes.json();
+            const vjData = await vjFetchJson(vjUrl);
             
             const participantsMap = vjData.participants || {};
             const solvedMap: Record<string, Set<number>> = {};
@@ -240,7 +237,9 @@ export async function GET(request: Request) {
               const handle = participantsMap[pId][0];
               const solvedCount = solvedMap[pId] ? solvedMap[pId].size : 0;
               
-              const student = students.find(s => s.codeforces_handle?.toLowerCase() === handle.toLowerCase());
+              const h = String(handle || "").toLowerCase();
+              const student = students.find(s => s.vjudge_handle?.toLowerCase() === h)
+                || students.find(s => s.codeforces_handle?.toLowerCase() === h);
               
               if (student) {
                 const { data: existingProgress } = await supabase

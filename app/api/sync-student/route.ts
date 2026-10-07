@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { computeAndAwardForStudent } from "@/lib/achievements";
+import { vjFetchJson } from "@/lib/vjudge";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -141,13 +142,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Student not found" }, { status: 404 });
     }
 
-    if (!student.codeforces_handle) {
-      return NextResponse.json({ message: "No Codeforces handle configured" });
+    // Level 1/2 students often only use VJudge, so either handle is enough to sync.
+    const cfHandle: string | null = student.codeforces_handle?.trim() || null;
+    const vjOwnHandle: string | null = student.vjudge_handle?.trim() || null;
+    if (!cfHandle && !vjOwnHandle) {
+      return NextResponse.json({ message: "No Codeforces or VJudge handle configured" });
     }
 
     // 2. Fetch User Ratings & Info from CF
-    try {
-      const userInfoUrl = `https://codeforces.com/api/user.info?handles=${student.codeforces_handle}`;
+    if (cfHandle) try {
+      const userInfoUrl = `https://codeforces.com/api/user.info?handles=${encodeURIComponent(cfHandle)}`;
       const userRes = await fetch(userInfoUrl);
       const userData = await userRes.json();
 
@@ -168,8 +172,8 @@ export async function POST(request: Request) {
       let vjSolvedToday = 0;
 
       // --- Codeforces ---
-      try {
-        const statusUrl = generateCFAuthUrl("user.status", { handle: student.codeforces_handle, from: "1", count: "100" });
+      if (cfHandle) try {
+        const statusUrl = generateCFAuthUrl("user.status", { handle: cfHandle, from: "1", count: "100" });
         const statusRes = await fetch(statusUrl);
         const statusData = await statusRes.json();
 
@@ -186,10 +190,9 @@ export async function POST(request: Request) {
 
       // --- VJudge ---
       try {
-        const vjHandle = student.vjudge_handle || student.codeforces_handle;
-        const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${vjHandle}`;
-        const vjRes = await fetch(vjStatusUrl);
-        const vjData = await vjRes.json();
+        const vjHandle = vjOwnHandle || cfHandle!;
+        const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${encodeURIComponent(vjHandle)}`;
+        const vjData = await vjFetchJson(vjStatusUrl);
         
         if (vjData && vjData.data) {
           const todayVjSubmissions = vjData.data.filter((sub: any) => {
@@ -241,9 +244,8 @@ export async function POST(request: Request) {
       for (const sheet of sheets) {
         try {
           const vjUrl = `https://vjudge.net/contest/rank/single/${sheet.vjudge_contest_id}`;
-          const vjRes = await fetch(vjUrl);
-          const vjData = await vjRes.json();
-          
+          const vjData = await vjFetchJson(vjUrl);
+
           const participantsMap = vjData.participants || {};
           const solvedMap: Record<string, Set<number>> = {};
           
@@ -259,9 +261,9 @@ export async function POST(request: Request) {
             const handle = participantsMap[pId][0];
             const solvedCount = solvedMap[pId] ? solvedMap[pId].size : 0;
             
-            // Check against CF handle or VJudge handle
-            if (handle.toLowerCase() === student.codeforces_handle.toLowerCase() || 
-               (student.vjudge_handle && handle.toLowerCase() === student.vjudge_handle.toLowerCase())) {
+            // Match their VJudge username (or their CF handle, which many reuse on VJudge)
+            const h = String(handle || "").toLowerCase();
+            if ((vjOwnHandle && h === vjOwnHandle.toLowerCase()) || (cfHandle && h === cfHandle.toLowerCase())) {
               
               const { data: existingProgress } = await supabase
                 .from("student_sheet_progress")
@@ -296,11 +298,13 @@ export async function POST(request: Request) {
     // 4b. Codeforces training-sheet progress (including PRIVATE GROUP contests,
     // which need asManager=true). Read this student's best solved count in each
     // CF sheet's standings and store it. Runs before badges so counts are fresh.
-    const cfHandle = student.codeforces_handle.toLowerCase();
-    const { data: cfSheets } = await supabase
-      .from("training_sheets")
-      .select("id, codeforces_contest_id, cf_group")
-      .not("codeforces_contest_id", "is", null);
+    const cfLower = cfHandle?.toLowerCase() || "";
+    const { data: cfSheets } = cfHandle
+      ? await supabase
+          .from("training_sheets")
+          .select("id, codeforces_contest_id, cf_group")
+          .not("codeforces_contest_id", "is", null)
+      : { data: [] as { id: string; codeforces_contest_id: string; cf_group: boolean }[] };
 
     for (const sheet of cfSheets || []) {
       try {
@@ -311,7 +315,7 @@ export async function POST(request: Request) {
         if (data.status === "OK") {
           let best = -1;
           for (const row of data.result.rows) {
-            const mine = row.party.members.some((m: { handle: string }) => m.handle.toLowerCase() === cfHandle);
+            const mine = row.party.members.some((m: { handle: string }) => m.handle.toLowerCase() === cfLower);
             if (mine) {
               const solved = row.problemResults.filter((pr: { points: number }) => pr.points > 0).length;
               if (solved > best) best = solved;

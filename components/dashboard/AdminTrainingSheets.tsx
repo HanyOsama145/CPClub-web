@@ -23,6 +23,11 @@ export default function AdminTrainingSheets() {
   const [platform, setPlatform] = useState("codeforces");
   const [contestId, setContestId] = useState("");
   const [deadline, setDeadline] = useState("");
+  // Problem count typed by the admin. Needed for VJudge group contests, which
+  // hide their problem list from our server; Codeforces fills it automatically.
+  const [manualTotal, setManualTotal] = useState("");
+  const [editTotalId, setEditTotalId] = useState<string | null>(null);
+  const [editTotalVal, setEditTotalVal] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -171,6 +176,13 @@ export default function AdminTrainingSheets() {
           }
         }
 
+        // A number typed by the admin wins over the automatic guess.
+        const typedTotal = parseInt(manualTotal, 10);
+        if (typedTotal > 0) finalTotalProblems = typedTotal;
+        if (platform === "vjudge" && finalTotalProblems <= 0) {
+          throw new Error("Enter the number of problems. VJudge hides the problem list of group contests, so it can't be counted automatically.");
+        }
+
         if (!finalName || !finalTopic) {
           throw new Error("Sheet Name and Topic are required if platform doesn't auto-fetch them.");
         }
@@ -270,6 +282,7 @@ export default function AdminTrainingSheets() {
       setLevel("Level 0");
       setContestId("");
       setDeadline("");
+      setManualTotal("");
       fetchSheets();
     } catch (err: any) {
       console.error(err);
@@ -277,6 +290,15 @@ export default function AdminTrainingSheets() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const saveTotal = async (id: string) => {
+    const n = parseInt(editTotalVal, 10);
+    if (!(n > 0)) { showError("Enter a number of problems greater than 0."); return; }
+    const { error: upErr } = await supabase.from("training_sheets").update({ total_problems: n }).eq("id", id);
+    if (upErr) { showError("Could not save: " + upErr.message); return; }
+    setSheets((prev) => prev.map((s) => (s.id === id ? { ...s, total_problems: n } : s)));
+    setEditTotalId(null);
   };
 
   const deleteSheet = async (id: string) => {
@@ -440,6 +462,23 @@ export default function AdminTrainingSheets() {
                   </div>
                 )}
 
+                {addMode === "single" && (
+                  <div>
+                    <label className="block text-xs font-semibold text-dark-muted uppercase tracking-wider mb-2">
+                      Number of problems {platform === "vjudge" ? "(required)" : "(optional)"}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={manualTotal}
+                      onChange={(e) => setManualTotal(e.target.value)}
+                      placeholder={platform === "vjudge" ? "e.g. 12" : "Filled automatically for Codeforces"}
+                      className="w-full bg-dark-bg/50 border border-dark-border/50 rounded-xl px-4 py-2.5 text-sm text-dark-text focus:outline-none focus:ring-2 focus:ring-primary/50 placeholder:text-dark-muted/50"
+                      required={platform === "vjudge"}
+                    />
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-dark-muted uppercase tracking-wider mb-2">Deadline (Optional)</label>
                   <input 
@@ -510,7 +549,35 @@ export default function AdminTrainingSheets() {
                   <div className="mt-auto space-y-2 text-xs text-dark-muted">
                     <div className="flex items-center gap-2">
                       <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-                      {sheet.total_problems} Problems
+                      {editTotalId === sheet.id ? (
+                        <span className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            autoFocus
+                            value={editTotalVal}
+                            onChange={(e) => setEditTotalVal(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter") saveTotal(sheet.id); if (e.key === "Escape") setEditTotalId(null); }}
+                            className="w-16 bg-dark-bg/60 border border-dark-border/60 rounded-md px-2 py-1 text-xs text-dark-text focus:outline-none focus:ring-1 focus:ring-primary/60"
+                          />
+                          <button onClick={() => saveTotal(sheet.id)} className="font-bold text-primary hover:underline">Save</button>
+                          <button onClick={() => setEditTotalId(null)} className="hover:underline">Cancel</button>
+                        </span>
+                      ) : (
+                        <>
+                          <span className={sheet.total_problems > 0 ? "" : "text-warning font-semibold"}>
+                            {sheet.total_problems > 0 ? `${sheet.total_problems} Problems` : "Problem count missing"}
+                          </span>
+                          <button
+                            onClick={() => { setEditTotalId(sheet.id); setEditTotalVal(sheet.total_problems > 0 ? String(sheet.total_problems) : ""); }}
+                            title="Edit the number of problems"
+                            aria-label="Edit the number of problems"
+                            className="p-1 rounded-md hover:bg-dark-elevated/60 hover:text-dark-text"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536M9 13l6.536-6.536a2.5 2.5 0 113.536 3.536L12.536 16.536 9 17l.464-3.536z" /></svg>
+                          </button>
+                        </>
+                      )}
                     </div>
                     {sheet.deadline && (
                       <div className="flex items-center gap-2">
