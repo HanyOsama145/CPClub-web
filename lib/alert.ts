@@ -2,7 +2,7 @@
 // couldn't be saved, the nightly sync crashed, ...), so problems are noticed
 // before a student complains. Vercel's logs aren't always available to us.
 //
-// Recipient: ALERT_EMAIL (Vercel setting), falling back to the club inbox.
+// Recipient: ALERT_EMAIL (Vercel setting), falling back to cpcaast@gmail.com.
 // Each alert type is sent at most once an hour per server instance, so a
 // recurring failure can't flood the inbox. Never throws.
 import { Resend } from "resend";
@@ -20,7 +20,7 @@ export async function sendAlert(key: string, subject: string, details: string): 
     if ((lastSent.get(key) ?? 0) > now - HOUR) return;
     lastSent.set(key, now);
     if (!process.env.RESEND_API_KEY) return;
-    const to = (process.env.ALERT_EMAIL || "cpclub@aast.edu").trim();
+    const to = (process.env.ALERT_EMAIL || "cpcaast@gmail.com").trim();
     await new Resend(process.env.RESEND_API_KEY).emails.send({
       from: "CPClub Alerts <notifications@cpclub.dev>",
       to,
