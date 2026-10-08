@@ -20,3 +20,6 @@ test_cheating.js
 test_security.js
 "CPC 2026 Brand Identity-1.pdf"
 security_audit_report.md
+
+# Claude Code personal settings (per machine; may hold allowed commands)
+.claude/settings.local.json
