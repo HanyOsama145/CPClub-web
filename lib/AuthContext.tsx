@@ -52,53 +52,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchUserData = async (uid: string) => {
     try {
-      const intendedRole = typeof window !== 'undefined' ? localStorage.getItem('intendedRole') : null;
+      // Decide the role by actually looking the account up, not by a localStorage
+      // hint. A student who signed in on a new browser (hint never set), cleared
+      // their cache, or picked the wrong login tab used to be looked up only in
+      // `users`, found nothing, and hit the "access error" screen. We now check
+      // both tables: staff live in `users`, students in `students`. RLS still
+      // only lets each user read their own row, so this is safe for every role.
+      const intendedRole = typeof window !== "undefined" ? localStorage.getItem("intendedRole") : null;
+      const [staffRes, studentRes] = await Promise.all([
+        supabase.from("users").select("*").eq("id", uid).maybeSingle(),
+        supabase.from("students").select("*").eq("id", uid).maybeSingle(),
+      ]);
+      const staff = staffRes.data;
+      const student = studentRes.data;
 
-      // Fetch from students or users directly based on intendedRole
+      // If an account somehow exists in both, honour the side they logged in from;
+      // otherwise default to the staff (higher-privilege) view.
+      const useStudent = !!student && (!staff || intendedRole === "student");
 
-      if (intendedRole === 'student') {
-        const { data: studentData, error: studentError } = await supabase
-          .from("students")
-          .select("*")
-          .eq("id", uid)
-          .single();
-
-        if (studentError || !studentData) {
-          // Signed in as student but has no profile -> send to onboarding
-          setRole("onboarding");
-          setUserName("New Student");
-          setIsAlsoCoach(false);
-          return "onboarding";
-        }
-
-        setRole(studentData.role || "student");
-        setUserName(studentData.name || "Student");
-        setUserPhotoURL(studentData.photo_url || null);
-        setUserProfile(studentData);
-        setIsAlsoCoach(false);
-        return studentData.role;
-      } else {
-        // Coach/Admin path
-        const { data, error: fetchError } = await supabase
-          .from("users")
-          .select("*")
-          .eq("id", uid)
-          .single();
-
-        if (fetchError || !data) {
-          setRole(null);
-          setUserName(null);
-          setIsAlsoCoach(false);
-          return null;
-        }
-
-        setRole(data.role || "coach");
-        setUserName(data.name || "User");
-        setUserPhotoURL(data.photo_url || null);
-        setUserProfile(data);
-        setIsAlsoCoach(data.is_also_coach || false);
-        return data.role;
+      if (staff && !useStudent) {
+        setRole(staff.role || "coach");
+        setUserName(staff.name || "User");
+        setUserPhotoURL(staff.photo_url || null);
+        setUserProfile(staff);
+        setIsAlsoCoach(staff.is_also_coach || false);
+        return staff.role || "coach";
       }
+
+      if (student) {
+        setRole(student.role || "student");
+        setUserName(student.name || "Student");
+        setUserPhotoURL(student.photo_url || null);
+        setUserProfile(student);
+        setIsAlsoCoach(false);
+        return student.role || "student";
+      }
+
+      // Signed in but no profile row in either table (a just-created signup not
+      // yet provisioned, or an orphaned login). Send to onboarding to complete a
+      // student profile instead of the dead-end "access error" screen.
+      setRole("onboarding");
+      setUserName("New Student");
+      setIsAlsoCoach(false);
+      return "onboarding";
     } catch {
       setRole(null);
       setUserName(null);
