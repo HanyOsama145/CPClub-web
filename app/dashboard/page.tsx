@@ -24,6 +24,7 @@ const AdminSettingsView = dynamic(() => import("@/components/dashboard/AdminSett
 const AdminStudentAnnouncements = dynamic(() => import("@/components/dashboard/AdminStudentAnnouncements"));
 const AdminTrainingSheets = dynamic(() => import("@/components/dashboard/AdminTrainingSheets"));
 const AdminSessions = dynamic(() => import("@/components/dashboard/AdminSessions"));
+const AdminRegistrations = dynamic(() => import("@/components/dashboard/AdminRegistrations"));
 
 function AdminLayout() {
   const [activePage, setActivePage] = useState("dashboard");
@@ -49,6 +50,8 @@ function AdminLayout() {
         return <AdminSessions />;
       case "members":
         return <AdminMembers />;
+      case "registrations":
+        return <AdminRegistrations />;
       case "analytics":
         return <AdminAnalytics />;
       case "profile":

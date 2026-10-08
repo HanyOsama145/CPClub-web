@@ -51,6 +51,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    // The assistant is only shown to admins, so only admins may call it.
+    // Without this, any signed-in student could use the AI quota directly.
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceKey) return NextResponse.json({ error: "Server Configuration Error" }, { status: 500 });
+    const { data: me } = await createClient(supabaseUrl, serviceKey).from("users").select("role").eq("id", user.id).maybeSingle();
+    if (me?.role !== "admin") {
+      return NextResponse.json({ error: "The assistant is available to admins only." }, { status: 403 });
+    }
+
     let { messages, useTools, tools } = await req.json();
 
     if (!Array.isArray(messages)) {

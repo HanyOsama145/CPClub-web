@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { getSiteConfig, updateSiteConfig, SiteConfig } from "@/lib/db";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/lib/supabase";
+import AdminBackups from "./AdminBackups";
 
 export default function AdminSettings() {
   const { userProfile } = useAuth();
@@ -203,6 +204,8 @@ export default function AdminSettings() {
               })}
             </div>
           </div>
+
+          <AdminBackups />
 
           {/* Notify the waitlist when registration is open */}
           {waitlistPending !== null && waitlistPending > 0 && (

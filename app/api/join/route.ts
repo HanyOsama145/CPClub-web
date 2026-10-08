@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { registrationEmail } from "@/lib/registrationEmails";
+import { sendAlert } from "@/lib/alert";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -96,12 +97,6 @@ export async function POST(req: NextRequest) {
     }
 
     const SHEET_URL = process.env.GOOGLE_SHEET_WEBHOOK;
-
-    if (!SHEET_URL) {
-      console.error("GOOGLE_SHEET_WEBHOOK env var not set");
-      return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
-    }
-
     const SHEET_SECRET = process.env.GOOGLE_SHEET_SECRET;
 
     const data = {
@@ -115,28 +110,46 @@ export async function POST(req: NextRequest) {
       participation,
     };
 
-    // Send to Google Apps Script webhook with season info
-    const sheetResponse = await fetch(SHEET_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        secret: SHEET_SECRET,
-        season: config.season,
-        timestamp: new Date().toISOString(),
-        ...data,
-      }),
-    });
+    // Every registration is saved in two places: the database (registrations
+    // table, written by the server only) and the Google Sheet. The student only
+    // sees an error if BOTH fail; if one fails we alert the club by email so it
+    // can be fixed, and the registration is still safe in the other.
+    const saveToDb = async (): Promise<string | null> => {
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return "service role key missing";
+      const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY);
+      const { error } = await admin.from("registrations").insert({ ...data, season: config.season || "unknown" });
+      return error ? error.message : null;
+    };
 
     // Apps Script answers HTTP 200 even when it fails (wrong secret, lock timeout,
-    // or a script error page), so only an explicit {"success": true} counts as
-    // saved. Anything else is reported as a failure so the student retries
-    // instead of being told they're registered when no row was written.
-    // The error response stays generic so it doesn't leak sheet details.
-    const sheetRaw = await sheetResponse.text();
-    let sheetResult: { success?: boolean } | null = null;
-    try { sheetResult = JSON.parse(sheetRaw); } catch { /* not JSON: script error page */ }
-    if (!sheetResponse.ok || sheetResult?.success !== true) {
-      console.error("Google Sheets Webhook Failed", sheetResponse.status, sheetRaw.slice(0, 500));
+    // or a script error page), so only an explicit {"success": true} counts.
+    const saveToSheet = async (): Promise<string | null> => {
+      if (!SHEET_URL) return "GOOGLE_SHEET_WEBHOOK not set";
+      const r = await fetch(SHEET_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ secret: SHEET_SECRET, season: config.season, timestamp: new Date().toISOString(), ...data }),
+      });
+      const raw = await r.text();
+      let res: { success?: boolean } | null = null;
+      try { res = JSON.parse(raw); } catch { /* not JSON: script error page */ }
+      return r.ok && res?.success === true ? null : `HTTP ${r.status}: ${raw.replace(/\s+/g, " ").slice(0, 300)}`;
+    };
+
+    const [dbErr, sheetErr] = await Promise.all([
+      saveToDb().catch((e) => String(e)),
+      saveToSheet().catch((e) => String(e)),
+    ]);
+    if (dbErr || sheetErr) {
+      console.error("Registration save problem:", { dbErr, sheetErr });
+      await sendAlert(
+        dbErr && sheetErr ? "join-both" : dbErr ? "join-db" : "join-sheet",
+        dbErr && sheetErr ? "A registration could NOT be saved" : `A registration was saved, but not to the ${dbErr ? "database" : "Google Sheet"}`,
+        `Applicant: ${data.name} <${data.email}>, Level ${data.level}\nDatabase: ${dbErr || "saved"}\nGoogle Sheet: ${sheetErr || "saved"}`
+      );
+    }
+    // The error response stays generic so it doesn't leak details.
+    if (dbErr && sheetErr) {
       return NextResponse.json(
         { error: "We couldn't save your registration. Please try again in a minute." },
         { status: 500 }

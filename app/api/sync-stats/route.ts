@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { computeAndAwardForStudent } from "@/lib/achievements";
+import { runBackup } from "@/lib/backup";
+import { sendAlert } from "@/lib/alert";
 import { vjFetchJson, VJudgeBlockedError } from "@/lib/vjudge";
 
 // VJudge blocks server requests (students' browsers sync VJudge instead), so after
@@ -56,6 +58,15 @@ export async function GET(request: Request) {
     const authHeader = request.headers.get("authorization");
     if ((!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) && process.env.NODE_ENV !== 'development') {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // 0. Nightly database backup first, so a sync problem can't skip it.
+    try {
+      const b = await runBackup(supabase);
+      if (b.errors.length) await sendAlert("backup-partial", "Nightly backup skipped some tables", b.errors.join("\n"));
+    } catch (e) {
+      console.error("Nightly backup failed:", e);
+      await sendAlert("backup-failed", "Nightly database backup failed", e instanceof Error ? e.message : String(e));
     }
 
     // 1. Fetch all students with a Codeforces OR a VJudge handle (Level 1/2
@@ -300,6 +311,7 @@ export async function GET(request: Request) {
 
   } catch (error: any) {
     console.error("Sync API Error:", error);
+    await sendAlert("sync-stats-crash", "Nightly Codeforces sync crashed", String(error?.stack || error?.message || error));
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

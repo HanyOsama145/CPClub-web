@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { sendAlert } from "@/lib/alert";
 
 function escapeHtml(str: string): string {
   return String(str)
@@ -106,6 +107,7 @@ export async function GET(request: Request) {
 
         if (error) {
           console.error("Resend API Error:", error);
+          await sendAlert("reminders-send", "Session reminder emails failed to send", `${session.title}: ${error.message}`);
           return NextResponse.json({ error: error.message }, { status: 500 });
         }
         emailsSent += batch.length;
@@ -114,6 +116,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ message: `Successfully sent ${emailsSent} reminders.` }, { status: 200 });
   } catch (error: any) {
+    console.error("Reminders cron error:", error);
+    await sendAlert("reminders-crash", "Daily session reminders crashed", String(error?.stack || error?.message || error));
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
