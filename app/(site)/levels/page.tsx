@@ -1,5 +1,10 @@
 import Link from "next/link";
 
+export const metadata = {
+  title: "Levels",
+  description: "What each CPClub level covers, from Level 0 for complete beginners to Level 2 for advanced competitive programmers.",
+};
+
 type Tint = "green" | "azure" | "coral";
 
 type Level = {

@@ -20,7 +20,7 @@ import SpotlightTour, { TourStep } from "./SpotlightTour";
 import Celebration from "./Celebration";
 import BadgeMedal from "./BadgeMedal";
 import BadgeCelebration from "./BadgeCelebration";
-import { fetchSignedVjudge, vjStatusUrl, vjRankUrl } from "@/lib/vjudgeShared";
+import { fetchSignedVjudge, vjStatusUrl, vjRankUrl, vjSolveDetailUrl } from "@/lib/vjudgeShared";
 // ─── Types ───────────────────────────────────────────────
 interface SheetItem {
   id: string;
@@ -316,15 +316,18 @@ export default function StudentDashboard() {
   // server checks each signature, so the data can't be faked. Codeforces is
   // still fetched by the server.
   const collectSignedVjudge = async () => {
+    // Level 0 doesn't use VJudge, so don't make them wait on VJudge requests.
+    if (String(userProfile?.level || "Level 0") === "Level 0") return {};
     try {
       const handle = String(userProfile?.vjudge_handle || "").trim() || String(userProfile?.codeforces_handle || "").trim();
       const { data: vjSheets } = await supabase.from("training_sheets").select("vjudge_contest_id").not("vjudge_contest_id", "is", null);
       const ids = Array.from(new Set((vjSheets || []).map((s) => String(s.vjudge_contest_id))));
-      const [status, ...ranks] = await Promise.all([
+      const [status, solve, ...ranks] = await Promise.all([
         handle ? fetchSignedVjudge(vjStatusUrl(handle, 100)) : Promise.resolve(null),
+        handle ? fetchSignedVjudge(vjSolveDetailUrl(handle)) : Promise.resolve(null),
         ...ids.map((id) => fetchSignedVjudge(vjRankUrl(id))),
       ]);
-      return { status, ranks: ranks.filter(Boolean) };
+      return { status, solve, ranks: ranks.filter(Boolean) };
     } catch {
       return {};
     }
@@ -811,9 +814,11 @@ export default function StudentDashboard() {
   const cfVerified = !!userProfile?.cf_verified_at;
   const vjVerified = !!userProfile?.vj_verified_at;
   const firstSyncDone = !!stats || activity.length > 0;
+  // Level 0 trains on Codeforces only, so VJudge isn't part of their setup.
+  const usesVjudge = String(userProfile?.level || "Level 0") !== "Level 0";
   const checklist = [
     { id: "cf", label: "Link & verify your Codeforces handle", done: cfVerified, cta: userProfile?.codeforces_handle ? "Verify" : "Link", action: () => openVerify("codeforces") },
-    { id: "vj", label: "Link & verify your VJudge username", done: vjVerified, cta: userProfile?.vjudge_handle ? "Verify" : "Link", action: () => openVerify("vjudge") },
+    ...(usesVjudge ? [{ id: "vj", label: "Link & verify your VJudge username", done: vjVerified, cta: userProfile?.vjudge_handle ? "Verify" : "Link", action: () => openVerify("vjudge") }] : []),
     { id: "sync", label: "Run your first progress sync", done: firstSyncDone, cta: isSyncing ? "Syncing..." : "Sync now", action: () => { void handleSyncProgress(); } },
     { id: "showcase", label: "Showcase a badge on your profile", done: myShowcased().length > 0, cta: "Pick badges", action: () => { setActiveTab("profile"); setProfileView("badges"); } },
   ];

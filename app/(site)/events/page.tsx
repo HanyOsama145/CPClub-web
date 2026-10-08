@@ -1,5 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 
+export const metadata = {
+  title: "Events",
+  description: "Contests, workshops and club events from the Competitive Programming Club at AAST.",
+};
+
 export const revalidate = 60; // Revalidate every 60 seconds
 
 // Initialize a generic Supabase client for reading public data

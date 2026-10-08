@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
-import { computeAndAwardForStudent } from "@/lib/achievements";
+import { computeAndAwardForStudent, acRecordsOf } from "@/lib/achievements";
 import { vjFetchJson, readSignedVjudge, VJudgeBlockedError } from "@/lib/vjudge";
-import { vjStatusUrl as vjStatusUrlOf, vjRankUrl } from "@/lib/vjudgeShared";
+import { vjStatusUrl as vjStatusUrlOf, vjRankUrl, vjSolveDetailUrl } from "@/lib/vjudgeShared";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     // the Worker and sends the signed pages here. Each one is only used if its
     // signature checks out; otherwise we try the server fetch (once — after the
     // first block we stop, so the sync doesn't wait on every sheet).
-    const vjSigned: { status?: unknown; ranks?: unknown[] } =
+    const vjSigned: { status?: unknown; solve?: unknown; ranks?: unknown[] } =
       body && typeof body.vjudge === "object" && body.vjudge ? body.vjudge : {};
     const signedRank = (url: string) =>
       (Array.isArray(vjSigned.ranks) ? vjSigned.ranks : []).find((x: any) => x && x.url === url);
@@ -365,7 +365,14 @@ export async function POST(request: Request) {
     // 5. All-platform stats (CF + VJudge) and badge awards — server-side, unfakeable.
     let badges: Awaited<ReturnType<typeof computeAndAwardForStudent>> = null;
     try {
-      badges = await computeAndAwardForStudent(supabase, student.id);
+      // VJudge solved list from the browser's signed copy (null = keep last known).
+      let vjRecords: Record<string, string[]> | null = null;
+      const solveHandle = vjOwnHandle || cfHandle;
+      if (solveHandle) {
+        try { vjRecords = acRecordsOf(readSignedVjudge(vjSigned.solve, vjSolveDetailUrl(solveHandle))); }
+        catch { vjRecords = null; }
+      }
+      badges = await computeAndAwardForStudent(supabase, student.id, { vjRecords });
     } catch (err) {
       console.error("Achievements error:", err);
     }

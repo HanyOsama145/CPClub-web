@@ -2,6 +2,11 @@ import JoinForm from "@/components/JoinForm";
 import NotifyWhenOpen from "@/components/NotifyWhenOpen";
 import { createClient } from "@supabase/supabase-js";
 
+export const metadata = {
+  title: "Join",
+  description: "Register for CPClub this term. Pick your level and start training in competitive programming.",
+};
+
 export const revalidate = 60; // Cache for 60 seconds
 
 const supabase = createClient(

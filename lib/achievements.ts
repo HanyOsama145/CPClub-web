@@ -20,13 +20,18 @@ async function fetchCfSolvedSet(handle: string): Promise<Set<string>> {
 }
 
 /** VJudge accepted records grouped by judge, e.g. { CodeForces: ["13E", ...], AtCoder: [...] }. */
-async function fetchVjAcRecords(handle: string): Promise<Record<string, string[]>> {
+async function fetchVjAcRecords(handle: string): Promise<Record<string, string[]> | null> {
   const res = await fetch(`https://vjudge.net/user/solveDetail/${encodeURIComponent(handle)}`, {
     headers: { accept: "application/json", "user-agent": "Mozilla/5.0" },
   });
   const json = await res.json();
-  const ac = json?.acRecords;
-  return ac && typeof ac === "object" ? ac : {};
+  return acRecordsOf(json);
+}
+
+/** Pull `acRecords` out of a VJudge solveDetail response, or null if it isn't one. */
+export function acRecordsOf(json: unknown): Record<string, string[]> | null {
+  const ac = (json as { acRecords?: unknown } | null)?.acRecords;
+  return ac && typeof ac === "object" ? (ac as Record<string, string[]>) : null;
 }
 
 /** Current streak (must reach today or yesterday) and longest-ever streak from active dates (YYYY-MM-DD). */
@@ -77,7 +82,10 @@ export interface AchievementRunResult {
  */
 export async function computeAndAwardForStudent(
   supabase: SupabaseClient,
-  studentId: string
+  studentId: string,
+  // VJudge solved list fetched (and signature-checked) via the student's browser.
+  // VJudge blocks our server, so without it we keep the last known VJudge numbers.
+  opts: { vjRecords?: Record<string, string[]> | null } = {}
 ): Promise<AchievementRunResult | null> {
   const { data: student } = await supabase
     .from("students")
@@ -88,22 +96,38 @@ export async function computeAndAwardForStudent(
 
   // ── All-platform solved count (deduped across CF direct + VJudge's CF mirror) ──
   let cfSet = new Set<string>();
-  let vjRecords: Record<string, string[]> = {};
+  let vjRecords: Record<string, string[]> | null = opts.vjRecords ?? null;
   if (student.codeforces_handle) {
     try { cfSet = await fetchCfSolvedSet(student.codeforces_handle); } catch (e) { console.error("CF fetch failed:", e); }
   }
   const vjHandle = student.vjudge_handle || student.codeforces_handle;
-  if (vjHandle) {
-    try { vjRecords = await fetchVjAcRecords(vjHandle); } catch (e) { console.error("VJudge fetch failed:", e); }
+  if (!vjRecords && vjHandle) {
+    // Usually blocked by VJudge's bot check; kept in case it ever lets us in.
+    try { vjRecords = await fetchVjAcRecords(vjHandle); } catch { vjRecords = null; }
   }
-  const vjCf = Array.isArray(vjRecords["CodeForces"]) ? vjRecords["CodeForces"].map(String) : [];
-  const cfUnion = new Set<string>([...cfSet, ...vjCf]);
-  let vjOther = 0;
-  for (const [judge, list] of Object.entries(vjRecords)) {
-    if (judge !== "CodeForces" && Array.isArray(list)) vjOther += list.length;
+
+  let cf_solved: number;
+  let vj_solved: number;
+  if (vjRecords) {
+    const vjCf = Array.isArray(vjRecords["CodeForces"]) ? vjRecords["CodeForces"].map(String) : [];
+    const cfUnion = new Set<string>([...cfSet, ...vjCf]);
+    let vjOther = 0;
+    for (const [judge, list] of Object.entries(vjRecords)) {
+      if (judge !== "CodeForces" && Array.isArray(list)) vjOther += list.length;
+    }
+    cf_solved = cfUnion.size;
+    vj_solved = vjOther;
+  } else {
+    // No fresh VJudge data (e.g. the nightly sync): don't drop the VJudge part
+    // the student already earned. Keep the last stored numbers.
+    const { data: prev } = await supabase
+      .from("student_stats")
+      .select("cf_solved, vj_solved")
+      .eq("student_id", studentId)
+      .maybeSingle();
+    cf_solved = Math.max(cfSet.size, Number(prev?.cf_solved) || 0);
+    vj_solved = Number(prev?.vj_solved) || 0;
   }
-  const cf_solved = cfUnion.size;
-  const vj_solved = vjOther;
   const total_solved = cf_solved + vj_solved;
 
   // ── Streaks + weekly volume from the activity heatmap data ──

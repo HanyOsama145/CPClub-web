@@ -1,5 +1,10 @@
 import ContactForm from "@/components/ContactForm";
 
+export const metadata = {
+  title: "Contact",
+  description: "Get in touch with the Competitive Programming Club at AAST.",
+};
+
 export default function ContactPage() {
   return (
     <>
