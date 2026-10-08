@@ -15,7 +15,8 @@ const csp = [
   `script-src ${scriptSrc}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://codeforces.com https://kontests.net",
+  // vjudge-proxy: the club's Cloudflare Worker the browser uses to reach VJudge (lib/vjudgeShared.ts).
+  "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://codeforces.com https://kontests.net https://vjudge-proxy.hanyosama13-com.workers.dev",
   "frame-src 'self' https://challenges.cloudflare.com",
   "font-src 'self' https://fonts.gstatic.com",
   "object-src 'none'",
