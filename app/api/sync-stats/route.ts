@@ -6,6 +6,11 @@ import { runBackup } from "@/lib/backup";
 import { sendAlert } from "@/lib/alert";
 import { vjFetchJson, VJudgeBlockedError } from "@/lib/vjudge";
 
+// Scheduled job: always run live. Without this, Next.js test-runs the route while
+// building the site; it reads request headers, which throws Next's internal
+// "dynamic" signal, and our error handler mistook that for a crash and sent an alert.
+export const dynamic = "force-dynamic";
+
 // VJudge blocks server requests (students' browsers sync VJudge instead), so after
 // the first block this run stops trying, instead of waiting on every student/sheet.
 let vjBlocked = false;

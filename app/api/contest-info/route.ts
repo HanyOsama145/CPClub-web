@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { createClient } from "@supabase/supabase-js";
 
+// Always run live (it reads request headers); stops Next from test-running it at build time.
+export const dynamic = "force-dynamic";
+
 const CF_API_KEY = process.env.CODEFORCES_API_KEY?.trim();
 const CF_API_SECRET = process.env.CODEFORCES_API_SECRET?.trim();
 

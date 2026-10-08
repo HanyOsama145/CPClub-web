@@ -3,6 +3,11 @@ import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { sendAlert } from "@/lib/alert";
 
+// Scheduled job: always run live. Without this, Next.js test-runs the route while
+// building the site; it reads request headers, which throws Next's internal
+// "dynamic" signal, and our error handler mistook that for a crash and sent an alert.
+export const dynamic = "force-dynamic";
+
 function escapeHtml(str: string): string {
   return String(str)
     .replace(/&/g, '&amp;')
