@@ -83,12 +83,32 @@ export async function GET(request: Request) {
       return NextResponse.json({ message: "No students to sync" });
     }
 
-    const handles = students.filter(s => s.codeforces_handle).map(s => s.codeforces_handle).join(";");
+    // Problems that don't stop the run; reported in one alert at the end.
+    const problems: string[] = [];
 
-    // 2. Fetch User Ratings & Info
-    const userData = handles
-      ? await (await fetch(generateCFAuthUrl("user.info", { handles }))).json()
-      : { status: "SKIPPED" };
+    // 2. Fetch everyone's rating in one call. Codeforces rejects the WHOLE call if
+    //    a single handle doesn't exist ("User with handle X not found"), so drop
+    //    that handle and retry. A non-JSON answer (busy / rate-limited / blocked)
+    //    must not crash the run: record it and carry on with the rest.
+    let cfHandles = students.filter(s => s.codeforces_handle).map(s => s.codeforces_handle as string);
+    let userData: any = { status: "SKIPPED" };
+    for (let attempt = 0; attempt < 4 && cfHandles.length > 0; attempt++) {
+      try {
+        const r = await fetch(generateCFAuthUrl("user.info", { handles: cfHandles.join(";") }));
+        const text = await r.text();
+        try { userData = JSON.parse(text); }
+        catch { throw new Error(`Codeforces answered HTTP ${r.status} with a non-JSON page: ${text.replace(/\s+/g, " ").slice(0, 150)}`); }
+        const missing = userData.status === "FAILED" && String(userData.comment || "").match(/handle (\S+) not found/i)?.[1];
+        if (!missing) break;
+        problems.push(`Codeforces handle not found (skipped): ${missing}`);
+        cfHandles = cfHandles.filter(h => h.toLowerCase() !== missing.toLowerCase());
+      } catch (e) {
+        problems.push(`Codeforces ratings not updated: ${e instanceof Error ? e.message : String(e)}`);
+        userData = { status: "ERROR" };
+        break;
+      }
+    }
+    if (userData.status === "FAILED") problems.push(`Codeforces ratings not updated: ${userData.comment}`);
 
     if (userData.status === "OK") {
       for (const cfUser of userData.result) {
@@ -307,7 +327,10 @@ export async function GET(request: Request) {
       await new Promise(resolve => setTimeout(resolve, 300));
     }
 
-    return NextResponse.json({ success: true, message: "Sync completed successfully" });
+    if (problems.length) {
+      await sendAlert("sync-stats-problems", "Nightly sync finished, but with problems", problems.join("\n"));
+    }
+    return NextResponse.json({ success: true, message: "Sync completed", problems });
 
   } catch (error: any) {
     console.error("Sync API Error:", error);
