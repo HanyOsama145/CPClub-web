@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { vjFetchJson, VJudgeBlockedError } from "@/lib/vjudge";
+import { vjFetchJson, readSignedVjudge, VJudgeBlockedError } from "@/lib/vjudge";
+import { vjStatusUrl } from "@/lib/vjudgeShared";
 
 // Proves a student owns a Codeforces / VJudge account:
 //   start  -> we record a challenge (a specific problem + timestamp)
@@ -90,9 +91,13 @@ async function cfSubmittedSince(handle: string, sinceMs: number): Promise<boolea
   );
 }
 
-async function vjSubmittedSince(handle: string, sinceMs: number): Promise<boolean> {
+// `signed` is the Worker-signed status page the student's browser fetched (VJudge
+// blocks our server). It's only used if its signature, URL and age check out;
+// otherwise we fall back to fetching it ourselves.
+async function vjSubmittedSince(handle: string, sinceMs: number, signed?: unknown): Promise<boolean> {
   const c = CHALLENGES.vjudge;
-  const j = await vjFetchJson(`https://vjudge.net/status/data?draw=1&start=0&length=30&un=${encodeURIComponent(handle)}`);
+  const url = vjStatusUrl(handle, 30);
+  const j = readSignedVjudge(signed, url) ?? (await vjFetchJson(url));
   const rows: any[] = Array.isArray(j?.data) ? j.data : [];
   const probRe = new RegExp(`\\b${c.probNum}\\b`, "i");
   return rows.some(row => {
@@ -159,7 +164,7 @@ export async function POST(request: Request) {
     try {
       found = platform === "codeforces"
         ? await cfSubmittedSince(row.handle, startedMs)
-        : await vjSubmittedSince(row.handle, startedMs);
+        : await vjSubmittedSince(row.handle, startedMs, body?.signed);
     } catch (e) {
       // VJudge sometimes blocks our server. Say so, so the student retries
       // (their challenge stays open) instead of seeing a generic error.

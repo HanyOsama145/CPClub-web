@@ -20,6 +20,7 @@ import SpotlightTour, { TourStep } from "./SpotlightTour";
 import Celebration from "./Celebration";
 import BadgeMedal from "./BadgeMedal";
 import BadgeCelebration from "./BadgeCelebration";
+import { fetchSignedVjudge, vjStatusUrl, vjRankUrl } from "@/lib/vjudgeShared";
 // ─── Types ───────────────────────────────────────────────
 interface SheetItem {
   id: string;
@@ -310,18 +311,38 @@ export default function StudentDashboard() {
   };
 
   // ─── Sync Progress ──────────────────────────────
+  // VJudge blocks our server, so the browser fetches the VJudge pages through the
+  // club's Worker (which signs them) and sends them with the sync request. The
+  // server checks each signature, so the data can't be faked. Codeforces is
+  // still fetched by the server.
+  const collectSignedVjudge = async () => {
+    try {
+      const handle = String(userProfile?.vjudge_handle || "").trim() || String(userProfile?.codeforces_handle || "").trim();
+      const { data: vjSheets } = await supabase.from("training_sheets").select("vjudge_contest_id").not("vjudge_contest_id", "is", null);
+      const ids = Array.from(new Set((vjSheets || []).map((s) => String(s.vjudge_contest_id))));
+      const [status, ...ranks] = await Promise.all([
+        handle ? fetchSignedVjudge(vjStatusUrl(handle, 100)) : Promise.resolve(null),
+        ...ids.map((id) => fetchSignedVjudge(vjRankUrl(id))),
+      ]);
+      return { status, ranks: ranks.filter(Boolean) };
+    } catch {
+      return {};
+    }
+  };
+
   const handleSyncProgress = async () => {
     if (!userProfile?.id || isSyncing) return;
     setIsSyncing(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
+      const vjudge = await collectSignedVjudge();
       await fetch('/api/sync-student', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session?.access_token || ""}`
         },
-        body: JSON.stringify({ studentId: userProfile.id })
+        body: JSON.stringify({ studentId: userProfile.id, vjudge })
       });
       // Refetch progress
       const progress = await getStudentSheetProgress(String(userProfile.id));
@@ -762,7 +783,12 @@ export default function StudentDashboard() {
     setVerifyBusy(true);
     setVerifyMsg(null);
     try {
-      const res = await fetch("/api/verify-handle", { method: "POST", headers: await authJsonHeaders(), body: JSON.stringify({ action: "check", platform: verifyPlatform }) });
+      // VJudge blocks our server: fetch the student's recent submissions here
+      // through the Worker, which signs them so the server can trust them.
+      const signed = verifyPlatform === "vjudge" && verifyHandle.trim()
+        ? await fetchSignedVjudge(vjStatusUrl(verifyHandle.trim(), 30))
+        : null;
+      const res = await fetch("/api/verify-handle", { method: "POST", headers: await authJsonHeaders(), body: JSON.stringify({ action: "check", platform: verifyPlatform, signed }) });
       const j = await res.json();
       if (j.verified) {
         setVerifyMsg("Verified ✓ — your handle is confirmed.");

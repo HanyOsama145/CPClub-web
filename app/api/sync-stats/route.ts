@@ -2,7 +2,16 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { computeAndAwardForStudent } from "@/lib/achievements";
-import { vjFetchJson } from "@/lib/vjudge";
+import { vjFetchJson, VJudgeBlockedError } from "@/lib/vjudge";
+
+// VJudge blocks server requests (students' browsers sync VJudge instead), so after
+// the first block this run stops trying, instead of waiting on every student/sheet.
+let vjBlocked = false;
+async function vjTry(url: string) {
+  if (vjBlocked) return null;
+  try { return await vjFetchJson(url); }
+  catch (e) { if (e instanceof VJudgeBlockedError) vjBlocked = true; throw e; }
+}
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -42,6 +51,7 @@ function generateCFAuthUrl(methodName: string, params: Record<string, string>): 
 }
 
 export async function GET(request: Request) {
+  vjBlocked = false; // module state survives between runs on a warm instance
   try {
     const authHeader = request.headers.get("authorization");
     if ((!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) && process.env.NODE_ENV !== 'development') {
@@ -113,7 +123,7 @@ export async function GET(request: Request) {
           // Their VJudge username, or their CF handle (many reuse it on VJudge).
           const vjHandle = (student.vjudge_handle || student.codeforces_handle)!;
           const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${encodeURIComponent(vjHandle)}`;
-          const vjData = await vjFetchJson(vjStatusUrl);
+          const vjData = await vjTry(vjStatusUrl);
           
           if (vjData && vjData.data) {
             const todayVjSubmissions = vjData.data.filter((sub: any) => {
@@ -220,7 +230,8 @@ export async function GET(request: Request) {
         } else if (sheet.vjudge_contest_id) {
           try {
             const vjUrl = `https://vjudge.net/contest/rank/single/${sheet.vjudge_contest_id}`;
-            const vjData = await vjFetchJson(vjUrl);
+            const vjData = await vjTry(vjUrl);
+            if (!vjData) continue;
             
             const participantsMap = vjData.participants || {};
             const solvedMap: Record<string, Set<number>> = {};

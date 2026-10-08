@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { computeAndAwardForStudent } from "@/lib/achievements";
-import { vjFetchJson } from "@/lib/vjudge";
+import { vjFetchJson, readSignedVjudge, VJudgeBlockedError } from "@/lib/vjudge";
+import { vjStatusUrl as vjStatusUrlOf, vjRankUrl } from "@/lib/vjudgeShared";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -114,6 +115,27 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { studentId } = body;
 
+    // VJudge blocks our server, so the student's browser fetches VJudge through
+    // the Worker and sends the signed pages here. Each one is only used if its
+    // signature checks out; otherwise we try the server fetch (once — after the
+    // first block we stop, so the sync doesn't wait on every sheet).
+    const vjSigned: { status?: unknown; ranks?: unknown[] } =
+      body && typeof body.vjudge === "object" && body.vjudge ? body.vjudge : {};
+    const signedRank = (url: string) =>
+      (Array.isArray(vjSigned.ranks) ? vjSigned.ranks : []).find((x: any) => x && x.url === url);
+    let vjServerBlocked = false;
+    const getVj = async (url: string, signed?: unknown) => {
+      const fromBrowser = readSignedVjudge(signed, url);
+      if (fromBrowser) return fromBrowser;
+      if (vjServerBlocked) return null;
+      try {
+        return await vjFetchJson(url);
+      } catch (e) {
+        if (e instanceof VJudgeBlockedError) vjServerBlocked = true;
+        throw e;
+      }
+    };
+
     if (!studentId) {
       return NextResponse.json({ error: "Missing studentId" }, { status: 400 });
     }
@@ -191,9 +213,8 @@ export async function POST(request: Request) {
       // --- VJudge ---
       try {
         const vjHandle = vjOwnHandle || cfHandle!;
-        const vjStatusUrl = `https://vjudge.net/status/data?draw=1&start=0&length=100&un=${encodeURIComponent(vjHandle)}`;
-        const vjData = await vjFetchJson(vjStatusUrl);
-        
+        const vjData = await getVj(vjStatusUrlOf(vjHandle, 100), vjSigned.status);
+
         if (vjData && vjData.data) {
           const todayVjSubmissions = vjData.data.filter((sub: any) => {
             const subDate = new Date(sub.time).toISOString().split('T')[0];
@@ -243,8 +264,9 @@ export async function POST(request: Request) {
     if (sheets && sheets.length > 0) {
       for (const sheet of sheets) {
         try {
-          const vjUrl = `https://vjudge.net/contest/rank/single/${sheet.vjudge_contest_id}`;
-          const vjData = await vjFetchJson(vjUrl);
+          const vjUrl = vjRankUrl(sheet.vjudge_contest_id);
+          const vjData = await getVj(vjUrl, signedRank(vjUrl));
+          if (!vjData) continue;
 
           const participantsMap = vjData.participants || {};
           const solvedMap: Record<string, Set<number>> = {};

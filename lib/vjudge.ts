@@ -8,7 +8,10 @@
 // same value as GOOGLE_SHEET_SECRET). If the Worker is unavailable we try
 // VJudge directly as a fallback.
 
-const PROXY_URL = (process.env.VJUDGE_PROXY_URL || "https://vjudge-proxy.hanyosama13-com.workers.dev").trim();
+import crypto from "crypto";
+import { VJUDGE_WORKER_URL } from "./vjudgeShared";
+
+const PROXY_URL = (process.env.VJUDGE_PROXY_URL || VJUDGE_WORKER_URL).trim();
 // Trimmed: a stray space or newline pasted into the Vercel setting would
 // otherwise make every request "Unauthorized".
 const PROXY_SECRET = (process.env.VJUDGE_PROXY_SECRET || process.env.GOOGLE_SHEET_SECRET || "").trim() || undefined;
@@ -75,7 +78,26 @@ async function direct(url: string): Promise<any> {
   }
 }
 
-/** GET a VJudge JSON endpoint: through the Apps Script proxy first, then directly. */
+/**
+ * Check a signed VJudge answer that the student's browser got from the Worker.
+ * Returns the parsed VJudge JSON, or null if the signature, URL or age is wrong
+ * (never trust it then). Throws VJudgeBlockedError if VJudge itself refused.
+ */
+export function readSignedVjudge(signed: unknown, expectedUrl: string, maxAgeMs = 10 * 60_000): any | null {
+  if (!PROXY_SECRET || !signed || typeof signed !== "object") return null;
+  const { url, status, ts, body, sig } = signed as Record<string, unknown>;
+  if (url !== expectedUrl || typeof body !== "string" || typeof sig !== "string" || typeof ts !== "number" || typeof status !== "number") return null;
+  if (Math.abs(Date.now() - ts) > maxAgeMs) return null;
+  const want = crypto.createHmac("sha256", PROXY_SECRET).update(`${url}\n${ts}\n${status}\n${body}`).digest("hex");
+  if (want.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(sig))) return null;
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new VJudgeBlockedError(status, "signed: " + squash(body));
+  }
+}
+
+/** GET a VJudge JSON endpoint: through the Worker first, then directly. */
 export async function vjFetchJson(url: string): Promise<any> {
   let last: unknown = null;
   if (PROXY_URL && PROXY_SECRET) {
